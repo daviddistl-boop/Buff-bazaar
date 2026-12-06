@@ -745,6 +745,50 @@ eq("page shown again", BuffBazaarAHPage.shown, true)
 PanelTemplates_SetTab(AuctionHouseFrame, 2)
 eq("tab change hides page", BuffBazaarAHPage.shown, false)
 
+-- WoW Forever: C_AuctionHouse gibt es, offen ist aber das alte Auktionshaus -> alte Schnittstelle
+do
+    local modernAsked, legacyAsked = 0, 0
+    C_AuctionHouse.SendSearchQuery = function() modernAsked = modernAsked + 1 end -- antwortet nie
+    local listing = {}
+    function QueryAuctionItems(name) legacyAsked = legacyAsked + 1 listing = { { name, 5, 15000, 13446 } } Fire("AUCTION_ITEM_LIST_UPDATE") end
+    function CanSendAuctionQuery() return true end
+    function GetNumAuctionItems() return #listing end
+    function GetAuctionItemInfo(_, i)
+        local l = listing[i]
+        if not l then return end
+        return l[1], nil, l[2], nil, nil, nil, nil, nil, nil, l[3], nil, nil, nil, "Someone", nil, nil, l[4]
+    end
+    local placed = 0
+    function PlaceAuctionBid() placed = placed + 1 end
+    local function RunOnUpdates()
+        for _, f in ipairs(frames) do if f.scripts.OnUpdate then f.scripts.OnUpdate(f, 0.1) end end
+    end
+    local savedModern = AuctionHouseFrame
+    AuctionHouseFrame = nil
+    AuctionFrame = Mock()
+    eq("mode legacy by frame", ns.AHMode(), "legacy")
+    ns.BuyPrepare({ id = 13446, name = "Major Healing Potion", price = 3000 }, 5)
+    RunOnUpdates()
+    eq("legacy asked, not modern", legacyAsked .. "/" .. modernAsked, "1/0")
+    eq("legacy confirm", ns.buy.state, "confirm")
+    eq("legacy kind", ns.buy.kind, "legacy")
+    ns.BuyConfirm()
+    eq("legacy bid placed", placed, 1)
+    RunTimers()
+    -- neue Schnittstelle stumm: nach kurzer Zeit auf den alten Weg
+    AuctionFrame = nil
+    AuctionHouseFrame = savedModern
+    eq("mode modern", ns.AHMode(), "modern")
+    RunTimers()
+    local n0 = #timers
+    ns.BuyPrepare({ id = 13446, name = "Major Healing Potion", price = 3000 }, 5)
+    eq("modern asked first", modernAsked, 1)
+    timers[n0 + 1]() -- nur der 4-Sekunden-Timer
+    RunOnUpdates()
+    eq("fallback to legacy", ns.buy.kind .. "/" .. ns.buy.state, "legacy/confirm")
+    ns.BuyCancel()
+end
+
 -- Slash-Befehle
 SlashCmdList.BUFFBAZAAR("check 13446")
 SlashCmdList.BUFFBAZAAR("check")

@@ -10,6 +10,9 @@
 - Clicking an item always fills in the amount still missing for the group's target (otherwise 1).
 - Bought items that are still in the mail count towards your stock, so nothing is bought twice. Opening the mailbox
   corrects the count.
+- Fix: "The auction house did not answer" in clients that know parts of the new auction house API but show the
+  classic auction house window (WoW Forever). Buff Bazaar now follows the window that is actually open, and falls
+  back to the classic way if the new one stays silent. This also affects "Scan AH".
 - The title in the auction house tab is no longer covered by the portrait; the ★/€ legend moved into the tooltip of
   the column header so it no longer overlaps the columns.
 

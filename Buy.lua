@@ -14,13 +14,16 @@ ns.buy = buy
 
 local TIMEOUT = 10
 
-local function Modern()
+local function HasModern()
     return C_AuctionHouse and type(C_AuctionHouse.SendSearchQuery) == "function"
         and type(C_AuctionHouse.MakeItemKey) == "function"
 end
-local function Legacy()
+local function HasLegacy()
     return type(QueryAuctionItems) == "function" and type(PlaceAuctionBid) == "function"
 end
+-- das offene Fenster entscheidet (siehe ns.AHMode in Prices.lua)
+local function Modern() return HasModern() and ns.AHMode() == "modern" end
+local function Legacy() return HasLegacy() and (ns.AHMode() == "legacy" or not Modern()) end
 
 local function Changed()
     if ns.OnBuyChanged then ns.OnBuyChanged() end
@@ -52,7 +55,16 @@ local function PriceSorts()
     return {}
 end
 
+local LegacyPrice -- unten
+
 local function Expire(token)
+    -- neue Schnittstelle stumm? Dann einmal auf dem alten Weg versuchen
+    C_Timer.After(4, function()
+        if buy.state == "pricing" and buy.token == token and buy.kind == nil and HasLegacy() then
+            if C_AuctionHouse and C_AuctionHouse.CancelCommoditiesPurchase then pcall(C_AuctionHouse.CancelCommoditiesPurchase) end
+            LegacyPrice({ id = buy.itemID, name = buy.name })
+        end
+    end)
     C_Timer.After(TIMEOUT, function()
         if buy.state == "pricing" and buy.token == token then
             if buy.kind == "commodity" and C_AuctionHouse.CancelCommoditiesPurchase then
@@ -96,19 +108,29 @@ function ns.BuyPrepare(entry, qty)
 
     if Modern() then
         local ok = pcall(C_AuctionHouse.SendSearchQuery, C_AuctionHouse.MakeItemKey(entry.id), PriceSorts(), true)
-        if not ok then Reset("error", L["The auction house did not accept the search."]) end
+        if not ok then
+            if HasLegacy() then LegacyPrice(entry) else Reset("error", L["The auction house did not accept the search."]) end
+        end
     else
-        -- alte Schnittstelle: exakte Namenssuche, sobald das AH eine Anfrage annimmt
-        buy.kind = "legacy"
-        legacyFrame:SetScript("OnUpdate", function(self)
-            if buy.state ~= "pricing" then self:SetScript("OnUpdate", nil) return end
-            if CanSendAuctionQuery and not CanSendAuctionQuery() then return end
-            self:SetScript("OnUpdate", nil)
-            buy.waitingList = true
-            local ok = pcall(QueryAuctionItems, entry.name, nil, nil, 0, false, nil, false, true, nil)
-            if not ok then Reset("error", L["The auction house did not accept the search."]) end
-        end)
+        LegacyPrice(entry)
     end
+end
+
+-- alte Schnittstelle: exakte Namenssuche, sobald das AH eine Anfrage annimmt
+LegacyPrice = function(entry)
+    buy.kind = "legacy"
+    legacyFrame:SetScript("OnUpdate", function(self)
+        if buy.state ~= "pricing" then self:SetScript("OnUpdate", nil) return end
+        if CanSendAuctionQuery and not CanSendAuctionQuery() then return end
+        self:SetScript("OnUpdate", nil)
+        buy.waitingList = true
+        local ok = pcall(QueryAuctionItems, entry.name, nil, nil, 0, false, nil, false, true, nil)
+        if not ok then
+            -- aeltere Clients kennen die letzten Parameter nicht
+            ok = pcall(QueryAuctionItems, entry.name, nil, nil, nil, nil, nil, 0)
+        end
+        if not ok then Reset("error", L["The auction house did not accept the search."]) end
+    end)
 end
 
 -- Moderne Schnittstelle: Massenware

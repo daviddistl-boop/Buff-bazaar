@@ -105,12 +105,22 @@ ns.scanState = scan
 local ahOpen = false
 function ns.IsAuctionHouseOpen() return ahOpen end
 
-local function Modern()
-    return C_AuctionHouse and type(C_AuctionHouse.SendBrowseQuery) == "function"
+-- Welche Schnittstelle gilt? Manche Clients (z. B. WoW Forever) haben Teile von C_AuctionHouse,
+-- zeigen aber das alte Auktionshaus – dann antwortet nur die alte Schnittstelle.
+-- Massgeblich ist darum das Fenster, das wirklich offen ist.
+function ns.AHMode()
+    local hasModern = C_AuctionHouse and type(C_AuctionHouse.SendBrowseQuery) == "function"
+    local hasLegacy = type(QueryAuctionItems) == "function" and type(GetAuctionItemInfo) == "function"
+    local mf, lf = _G.AuctionHouseFrame, _G.AuctionFrame
+    local function Shown(f) return f and f.IsShown and f:IsShown() end
+    if hasLegacy and Shown(lf) and not Shown(mf) then return "legacy" end
+    if hasModern and Shown(mf) then return "modern" end
+    if hasLegacy and lf and not mf then return "legacy" end
+    if hasModern then return "modern" end
+    if hasLegacy then return "legacy" end
 end
-local function Legacy()
-    return type(QueryAuctionItems) == "function" and type(GetAuctionItemInfo) == "function"
-end
+local function Modern() return ns.AHMode() == "modern" end
+local function Legacy() return ns.AHMode() == "legacy" end
 function ns.CanScan()
     if ns.buy and (ns.buy.state == "pricing" or ns.buy.state == "buying") then return false end
     return ahOpen and not scan.running and (Modern() or Legacy()) and true or false
