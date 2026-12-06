@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1
+- New column "Duration": how long an effect lasts (30 min, 1 hr, 2 hr …, "permanent" for armor kits and shield spikes,
+  empty for instant potions). Also in the tooltip and in the buy area of the auction house tab.
+
 ## 0.4.0
 - Considers what is already applied:
   - Armor kits: chest, legs, hands and feet – free, armor kit (with its value) or another enchant.

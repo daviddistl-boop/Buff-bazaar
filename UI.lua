@@ -9,7 +9,7 @@ local ROW_H = 22
 local HEAD_H = 58
 local EMPTY_ICON = 134400
 
-local COL = { per = 78, price = 92, eff = 74, lvl = 36, own = 34 } -- rechte Spalten (Breite)
+local COL = { per = 70, price = 84, eff = 64, dur = 54, lvl = 30, own = 30 } -- rechte Spalten (Breite)
 
 ---------------------------------------------------------------------------
 -- Geld
@@ -125,6 +125,7 @@ local function RowTooltip(row)
     if e.link then GameTooltip:SetHyperlink(e.link) else GameTooltip:SetItemByID(e.id) end
     GameTooltip:AddLine(" ")
     GameTooltip:AddDoubleLine(L["Effect"], ns.GroupLabel(e.kind) .. (e.show ~= "" and (" " .. e.show) or ""), 1, .82, 0, 1, 1, 1)
+    if e.duration then GameTooltip:AddDoubleLine(L["Duration"], ns.FormatDuration(e.duration), 1, .82, 0, 1, 1, 1) end
     if e.price then
         local src = SOURCE_LABEL[e.src] or e.src
         if e.src == "scan" and e.age then src = src .. " (" .. Age(e.age) .. ")" end
@@ -177,8 +178,11 @@ local function CreateRow(content, v)
     r.eff = Text(r, nil, "RIGHT")
     r.eff:SetPoint("RIGHT", r.price, "LEFT", -4, 0)
     r.eff:SetWidth(COL.eff)
+    r.dur = Text(r, nil, "RIGHT")
+    r.dur:SetPoint("RIGHT", r.eff, "LEFT", -4, 0)
+    r.dur:SetWidth(COL.dur)
     r.lvl = Text(r, nil, "RIGHT")
-    r.lvl:SetPoint("RIGHT", r.eff, "LEFT", -4, 0)
+    r.lvl:SetPoint("RIGHT", r.dur, "LEFT", -4, 0)
     r.lvl:SetWidth(COL.lvl)
     r.own = Text(r, nil, "RIGHT")
     r.own:SetPoint("RIGHT", r.lvl, "LEFT", -4, 0)
@@ -241,6 +245,7 @@ local function FillGroupRow(r, g, collapsed)
     r.name:SetText(label)
     r.own:SetText("")
     r.lvl:SetText("")
+    r.dur:SetText("")
     r.eff:SetText("")
     if g.value and g.value.perPoint then
         r.price:SetText("|cff55ff66" .. L["value:"] .. "|r")
@@ -260,6 +265,7 @@ local function FillInfoRow(r, text)
     r.name:SetText("|cffbbbbbb" .. L["Applied:"] .. "|r " .. text)
     r.own:SetText("")
     r.lvl:SetText("")
+    r.dur:SetText("")
     r.eff:SetText("")
     r.price:SetText("")
     r.per:SetText("")
@@ -300,6 +306,7 @@ local function FillItemRow(r, e, odd, selected)
     r.own:SetText(e.owned > 0 and ("|cff88bbff" .. e.owned .. "|r") or "")
     r.lvl:SetText(e.usable and ("|cff999999" .. e.minLevel .. "|r") or ("|cffff5555" .. e.minLevel .. "|r"))
     r.eff:SetText(e.show ~= "" and e.show or "–")
+    r.dur:SetText("|cffbbbbbb" .. ns.FormatDuration(e.duration) .. "|r")
     r.price:SetText(e.price and ns.Money(e.price) or "|cff666666–|r")
     r.per:SetText(PerText(e))
 end
@@ -384,7 +391,8 @@ function ns.BuildView(parent, opts)
     local hPer = H(L["per point"], COL.per, head, "RIGHT")
     local hPrice = H(L["Price"], COL.price, hPer, "LEFT")
     local hEff = H(L["Effect"], COL.eff, hPrice, "LEFT")
-    local hLvl = H(L["Lvl"], COL.lvl, hEff, "LEFT")
+    local hDur = H(L["Duration"], COL.dur, hEff, "LEFT")
+    local hLvl = H(L["Lvl"], COL.lvl, hDur, "LEFT")
     H(L["Own"], COL.own, hLvl, "LEFT")
     local hName = Text(head, "GameFontDisableSmall")
     hName:SetPoint("LEFT", 44, 0)

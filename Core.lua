@@ -185,7 +185,7 @@ function ns.BuildList()
                     local e = {
                         id = id, name = d.name, link = d.link, icon = d.icon, quality = d.quality,
                         minLevel = d.minLevel, usable = d.minLevel <= level,
-                        type = eff.type, kind = eff.kind, amount = eff.amount, show = eff.show, text = eff.text,
+                        type = eff.type, kind = eff.kind, amount = eff.amount, show = eff.show, text = eff.text, duration = eff.duration,
                         price = price, src = src, age = age,
                         owned = owned, ownedBags = (GetItemCount and GetItemCount(id)) or 0,
                     }

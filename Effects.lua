@@ -339,6 +339,49 @@ function ns.ParseEffect(text, itype)
 end
 
 ---------------------------------------------------------------------------
+-- Dauer aus dem Text: Sekunden, -1 = dauerhaft, nil = sofort / unbekannt
+---------------------------------------------------------------------------
+local PERMANENT = { "permanent", "dauerhaft" }
+local UNITS = {
+    { 3600, { "(%d+)%s*hours?", "(%d+)%s*hrs?%f[%A]", "(%d+)%s*std" } },
+    { 60,   { "(%d+)%s*min" } },
+    { 1,    { "(%d+)%s*sec", "(%d+)%s*sek" } },
+}
+-- "alle 5 Sek." / "per 5 sec." ist ein Takt, keine Dauer
+local TICK = { "per%s+$", "every%s+$", "alle%s+$", "je%s+$", "pro%s+$" }
+
+function ns.ParseDuration(text)
+    local low = (text or ""):lower()
+    for _, w in ipairs(PERMANENT) do
+        if low:find(w, 1, true) then return -1 end
+    end
+    for _, u in ipairs(UNITS) do
+        for _, pat in ipairs(u[2]) do
+            local init = 1
+            while true do
+                local s, e, n = low:find(pat, init)
+                if not s then break end
+                local before = low:sub(1, s - 1)
+                local tick = false
+                for _, t in ipairs(TICK) do if before:find(t) then tick = true end end
+                if not tick then return tonumber(n) * u[1] end
+                init = e + 1
+            end
+        end
+    end
+end
+
+-- "30 Min.", "2 Std.", "15 Sek.", "dauerhaft", "" (sofort)
+function ns.FormatDuration(sec)
+    local L = ns.L
+    if not sec then return "" end
+    if sec < 0 then return L["permanent"] end
+    if sec >= 3600 and sec % 3600 == 0 then return ns.Subst(L["{n} hr"], { n = sec / 3600 }) end
+    if sec >= 60 then return ns.Subst(L["{n} min"], { n = math.floor(sec / 60) }) end
+    return ns.Subst(L["{n} sec"], { n = sec })
+end
+
+---------------------------------------------------------------------------
 -- Gesamtauswertung mit Zwischenspeicher
 ---------------------------------------------------------------------------
 local USE_PREFIX = ITEM_SPELL_TRIGGER_ONUSE -- "Benutzen:" / "Use:"
@@ -383,7 +426,8 @@ function ns.Analyze(itemID)
     else
         kind, amount, show = ns.ParseEffect(text)
     end
-    return { type = itype, kind = kind, amount = amount or 0, show = show or "", text = text }, "ok"
+    return { type = itype, kind = kind, amount = amount or 0, show = show or "", text = text,
+        duration = ns.ParseDuration(text) }, "ok"
 end
 
 function ns.Effect(itemID)

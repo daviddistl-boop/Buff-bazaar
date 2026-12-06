@@ -3,7 +3,7 @@
 ## Notes: Shows which potions, elixirs, flasks and scrolls on the auction house are best and cheapest for your character. Plugin page for OneForAll.
 ## Notes-deDE: Zeigt, welche Tränke, Elixiere, Fläschchen und Rollen im Auktionshaus für deinen Charakter am besten und am preiswertesten sind. Plugin-Seite für OneForAll.
 ## Author: Wcked Larry
-## Version: 0.4.0
+## Version: 0.4.1
 ## Category: Auction House
 ## Category-deDE: Auktionshaus
 ## OptionalDeps: OneForAll, Auctionator, TradeSkillMaster

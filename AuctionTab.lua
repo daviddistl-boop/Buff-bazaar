@@ -78,7 +78,8 @@ local function DrawPane()
     pane.icon:SetTexture(e.icon or 134400)
     pane.name:SetText(((q and q.hex) or "|cffffffff") .. e.name .. "|r")
     local lines = {
-        ns.GroupLabel(e.kind) .. (e.show ~= "" and (" " .. e.show) or ""),
+        ns.GroupLabel(e.kind) .. (e.show ~= "" and (" " .. e.show) or "")
+            .. (e.duration and ("  |cffbbbbbb" .. ns.FormatDuration(e.duration) .. "|r") or ""),
         L["Price"] .. ": " .. (e.price and ns.Money(e.price) or "–") .. (e.isValue and "  |cff55ff66€|r" or "")
             .. (e.isBest and "  |cffffd100★|r" or ""),
     }

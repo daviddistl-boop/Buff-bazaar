@@ -275,6 +275,26 @@ eq("de enhance type stone", nsDE.EnhanceType("Verdichteter Wetzstein", ""), "wea
 eq("de enhance type spike", nsDE.EnhanceType("Thoriumschildstachel", ""), "shield")
 eq("de label stones", nsDE.GroupLabel("weapon/wdamage"), "Waffenschaden (Wetz- und Gewichtssteine)")
 eq("de label oil", nsDE.GroupLabel("weapon/sp"), "Waffe: Zauberschaden")
+local durations = {
+    { "Increases Agility by 25 and chance to get a critical hit by 2% for 1 hour.", 3600 },
+    { "Increases Agility by 17 for 30 min.", 1800 },
+    { "Regenerate 12 mana per 5 sec. for 1 hour.", 3600 },
+    { "Increases the player's maximum health by 1200 for 2 hours.", 7200 },
+    { "Increases run speed by 50% for 15 sec.", 15 },
+    { "Restores 1050 to 1750 health.", nil },
+    { "Permanently increase the armor value of an item worn on the chest, legs, hands or feet by 40.", -1 },
+    { "While applied to target weapon it increases spell damage by up to 36. Lasts for 30 minutes.", 1800 },
+    { "Erhöht Beweglichkeit 1 Std. lang um 25.", 3600 },
+    { "Stellt 1 Std. lang alle 5 Sek. 12 Mana wieder her.", 3600 },
+    { "Erhöht Stärke um 8 für 30 Min.", 1800 },
+    { "Erhöht dauerhaft den Rüstungswert um 40.", -1 },
+    { "Absorbiert 1950 bis 3250 Feuerschaden. Hält 1 Std. lang an.", 3600 },
+}
+for i, c in ipairs(durations) do eq("duration " .. i, nsDE.ParseDuration(c[1]), c[2]) end
+eq("format hr", nsDE.FormatDuration(7200), "2 Std.")
+eq("format min", nsDE.FormatDuration(1800), "30 Min.")
+eq("format perm", nsDE.FormatDuration(-1), "dauerhaft")
+eq("format none", nsDE.FormatDuration(nil), "")
 eq("de label", nsDE.GroupLabel("absorb:fire"), "Feuerschutz")
 eq("de type", nsDE.TYPE_LABEL.scroll, "Rolle")
 
@@ -384,6 +404,7 @@ eq("flask as maxhp", byKind.maxhp and byKind.maxhp.best.name, "Flask of the Tita
 eq("other group", byKind.other and byKind.other.entries[1].name, "Swiftness Potion")
 eq("owned count", byKind.heal.best.owned, 3)
 eq("strongest first", byKind.heal.entries[1].name, "Major Healing Potion")
+eq("duration in entry", byKind["stat:agi"].best.duration, 3600)
 
 -- Verstaerkungen
 eq("stones group", byKind["weapon/wdamage"] and byKind["weapon/wdamage"].best.name, "Dense Sharpening Stone")

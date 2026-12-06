@@ -23,7 +23,7 @@ Languages: English and German (follows your game client).
   - **★ Best** – the strongest one you can use right now (with a price).
   - **€ Best value** – the lowest price per point among those with at least 50 % of the best effect
     (adjustable). Without this limit the "best value" would usually be the weakest potion.
-- Columns: how many you own (bags and bank), level, effect, price, price per point (per 100 points for potions that restore hundreds).
+- Columns: how many you own (bags and bank), level, duration, effect, price, price per point (per 100 points for potions that restore hundreds).
 - Click a row while the auction house is open: it searches for that item. Shift-click links it in chat.
 
 ## Tab in the auction house

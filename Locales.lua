@@ -193,4 +193,8 @@ if LOCALE == "deDE" then
     L["Nothing on your weapons right now."] = "Gerade nichts auf deinen Waffen."
     L["Shield: free"] = "Schild: frei"
     L["Shield:"] = "Schild:"
+    L["Duration"] = "Dauer"
+    L["permanent"] = "dauerhaft"
+    L["{n} hr"] = "{n} Std."
+    L["{n} sec"] = "{n} Sek."
 end
