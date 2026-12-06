@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0
+- New: tab "Potions & scrolls" at the bottom of the auction house. Left the list, right a buy area:
+  pick an item, set the quantity, "Check price" asks the auction house for the real total, "Buy" buys exactly that.
+  - Commodities in any quantity, single auctions and old-style auctions one stack per click (cheapest per item, never your own).
+  - Warning when the price is more than 50 % above the usual price, no purchase without enough gold.
+  - "Show in auction house" opens Blizzard's buy page with the item.
+- Settings: tab on/off, open the tab right away with the auction house.
+
 ## 0.2.0
 - New: weapon, shield and armor enhancements – sharpening stones and weightstones, wizard and mana oils,
   armor kits and shield spikes, each in their own groups (they work together with potions and elixirs).

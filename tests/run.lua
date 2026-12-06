@@ -437,6 +437,87 @@ ns.S.priceSource = "auctionator"
 p, src = ns.GetPrice(13446)
 eq("forced auctionator", src, "auctionator")
 
+---------------------------------------------------------------------------
+-- 4. Reiter im Auktionshaus und Kaufen
+---------------------------------------------------------------------------
+ns.S.priceSource = "auto"
+local tab1, tab2 = Mock(), Mock()
+rawset(tab2, "GetPoint", function() return "LEFT", tab1, "RIGHT", 3, 0 end)
+AuctionHouseFrame = Mock()
+AuctionHouseFrame.Tabs = { tab1, tab2 }
+local money = 1000000
+function GetMoney() return money end
+
+local bought = {}
+C_AuctionHouse.MakeItemKey = function(id) return { itemID = id } end
+C_AuctionHouse.SendSearchQuery = function(key)
+    if key.itemID == 13446 then Fire("COMMODITY_SEARCH_RESULTS_UPDATED", key.itemID)
+    else Fire("ITEM_SEARCH_RESULTS_UPDATED", key) end
+end
+C_AuctionHouse.GetNumCommoditySearchResults = function() return 4 end
+C_AuctionHouse.StartCommoditiesPurchase = function(id, q) Fire("COMMODITY_PRICE_UPDATED", 21000, 21000 * q) end
+C_AuctionHouse.ConfirmCommoditiesPurchase = function(id, q)
+    bought[#bought + 1] = { id = id, q = q }
+    Fire("COMMODITY_PURCHASE_SUCCEEDED")
+end
+C_AuctionHouse.CancelCommoditiesPurchase = function() bought.cancelled = true end
+C_AuctionHouse.GetNumItemSearchResults = function() return 3 end
+local itemResults = {
+    { auctionID = 1, buyoutAmount = 90000, quantity = 1 },
+    { auctionID = 2, buyoutAmount = 160000, quantity = 2 },        -- 80000 je Stueck: guenstigster
+    { auctionID = 3, buyoutAmount = 10000, quantity = 1, containsOwnerItem = true }, -- eigenes, ignorieren
+}
+C_AuctionHouse.GetItemSearchResultInfo = function(_, i) return itemResults[i] end
+C_AuctionHouse.PlaceBid = function(id, amount) bought[#bought + 1] = { auction = id, amount = amount } end
+
+Fire("AUCTION_HOUSE_SHOW")
+RunTimers()
+eq("tab created", PotionPickerAHTab ~= nil, true)
+eq("page hidden", PotionPickerAHPage.shown, false)
+PotionPickerAHTab.scripts.OnClick()
+RunTimers()
+eq("page shown", PotionPickerAHPage.shown, true)
+
+-- Massenware: Preis pruefen, dann kaufen
+local heal = { id = 13446, name = "Major Healing Potion", price = 25000 }
+ns.BuyPrepare(heal, 5)
+eq("commodity confirm", ns.buy.state, "confirm")
+eq("commodity total", ns.buy.total, 105000)
+eq("commodity kind", ns.buy.kind, "commodity")
+eq("nothing bought before confirm", #bought, 0)
+ns.BuyConfirm()
+eq("commodity bought", bought[1] and bought[1].q, 5)
+eq("commodity done", ns.buy.state, "done")
+
+-- Einzelangebote: guenstigster Stapel je Stueck, eigene Angebote nicht
+local mongoose = { id = 13452, name = "Elixir of the Mongoose", price = 90000 }
+ns.BuyPrepare(mongoose, 1)
+eq("item confirm", ns.buy.state, "confirm")
+eq("item cheapest per unit", ns.buy.auctionID, 2)
+eq("item stack", ns.buy.stack, 2)
+ns.BuyConfirm()
+eq("item bid placed", bought[2] and bought[2].amount, 160000)
+RunTimers()
+eq("item done", ns.buy.state, "done")
+
+-- Zu wenig Gold
+money = 1000
+ns.BuyPrepare(heal, 1)
+eq("not enough gold", ns.buy.state, "error")
+ns.BuyConfirm()
+eq("no purchase without gold", #bought, 2)
+money = 1000000
+
+-- Abbrechen gibt die Massenware frei
+ns.BuyPrepare(heal, 2)
+ns.BuyCancel()
+eq("cancel", bought.cancelled, true)
+eq("cancel state", ns.buy.state, "idle")
+
+-- Blizzard-Reiter blendet unsere Seite aus
+tab1.scripts.OnClick()
+eq("blizzard tab hides page", PotionPickerAHPage.shown, false)
+
 -- Slash-Befehle
 SlashCmdList.POTIONPICKER("check 13446")
 SlashCmdList.POTIONPICKER("check")

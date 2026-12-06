@@ -66,6 +66,11 @@ local function SettingsRows()
         typeToggle(L["Weapon enhancements"], "weapon"),
         typeToggle(L["Shield enhancements"], "shield"),
         typeToggle(L["Armor enhancements"], "armorkit"),
+        { type = "heading", text = L["Auction house"] },
+        toggle(L["Tab in the auction house"], L["Your list with a buy button, right in the auction house."], "ahTab", nil,
+            { set = function(value) ns.S.ahTab = value and true or false ns.UpdateAuctionTab() ns.SettingsChanged() end }),
+        toggle(L["Open this tab with the auction house"], L["Shows the list first instead of Blizzard's buy page."], "ahOpenTab", nil,
+            { indent = true, enabled = function() return ns.S.ahTab end }),
         { type = "heading", text = L["Prices"] },
         {
             type = "dropdown", label = L["Price source"],

@@ -20,6 +20,8 @@ local DEFAULTS = {
     showNoPrice   = false,   -- auch Gegenstaende ohne Preis
     showOther     = true,    -- Gruppe "Sonstiges" (Wasseratmung, Freiheit ...)
     valueShare    = 50,      -- Preis-Tipp nur unter Gegenstaenden mit mind. X % der besten Wirkung
+    ahTab         = true,    -- eigener Reiter "Tränke & Rollen" im Auktionshaus
+    ahOpenTab     = false,   -- beim Oeffnen des AH gleich diesen Reiter zeigen
     types = { potion = true, elixir = true, flask = true, scroll = true, weapon = true, shield = true, armorkit = true },
 }
 

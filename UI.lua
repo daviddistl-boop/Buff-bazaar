@@ -105,6 +105,8 @@ local function SearchAH(e)
     return false
 end
 
+ns.SearchAH = SearchAH
+
 ---------------------------------------------------------------------------
 -- Zeilen
 ---------------------------------------------------------------------------
@@ -127,12 +129,16 @@ local function RowTooltip(row)
     if e.isValue then GameTooltip:AddLine(L["Best value: lowest price per point among the strong ones."], .3, 1, .4, true) end
     if not e.usable then GameTooltip:AddLine(ns.Subst(L["Usable from level {n}."], { n = e.minLevel }), 1, .3, .3) end
     if e.owned > 0 then GameTooltip:AddLine(ns.Subst(L["You have {n} (bags and bank)."], { n = e.owned }), .6, .8, 1) end
-    GameTooltip:AddLine(ns.IsAuctionHouseOpen() and L["Click: search in the auction house"] or L["Shift-click: link in chat"], .5, .5, .5)
+    local hint = L["Shift-click: link in chat"]
+    if row.view and row.view.opts.onSelect then hint = L["Click: select to buy"]
+    elseif ns.IsAuctionHouseOpen() then hint = L["Click: search in the auction house"] end
+    GameTooltip:AddLine(hint, .5, .5, .5)
     GameTooltip:Show()
 end
 
-local function CreateRow(content)
+local function CreateRow(content, v)
     local r = CreateFrame("Button", nil, content)
+    r.view = v
     r:SetHeight(ROW_H)
     r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     r.bg = r:CreateTexture(nil, "BACKGROUND")
@@ -185,7 +191,15 @@ local function CreateRow(content)
             return
         end
         if IsModifiedClick and IsModifiedClick("DRESSUP") then return end
-        if button == "LeftButton" then SearchAH(e) end
+        if button ~= "LeftButton" then return end
+        if v and v.opts.onSelect then
+            -- im AH-Reiter: Zeile auswaehlen, gekauft wird rechts im Kauf-Bereich
+            v.selected = e.id
+            v.opts.onSelect(e)
+            ns.DrawView(v)
+        else
+            SearchAH(e)
+        end
     end)
     return r
 end
@@ -220,9 +234,13 @@ local function FillGroupRow(r, g, collapsed)
     end
 end
 
-local function FillItemRow(r, e, odd)
+local function FillItemRow(r, e, odd, selected)
     r.group, r.entry = nil, e
-    r.bg:SetColorTexture(1, 1, 1, odd and 0.025 or 0)
+    if selected then
+        r.bg:SetColorTexture(1, 0.82, 0, 0.18)
+    else
+        r.bg:SetColorTexture(1, 1, 1, odd and 0.025 or 0)
+    end
     r.toggle:SetText("")
     r.icon:SetTexture(e.icon or EMPTY_ICON)
     local badge = ""
@@ -267,8 +285,10 @@ local function StatusText()
     return table.concat(parts, "  ·  ")
 end
 
-function ns.BuildView(parent)
-    local v = { parent = parent, rows = {} }
+-- opts (optional): onSelect(entry) – Klick waehlt eine Zeile aus statt im AH zu suchen (AH-Reiter);
+--                  onDraw(entry or nil) – nach jedem Zeichnen mit der ausgewaehlten Zeile (frische Preise)
+function ns.BuildView(parent, opts)
+    local v = { parent = parent, rows = {}, opts = opts or {} }
 
     v.title = Text(parent, "GameFontNormalLarge")
     v.title:SetPoint("TOPLEFT", 12, -10)
@@ -363,7 +383,7 @@ function ns.DrawView(v)
     local y, n, odd = 0, 0, false
     local function NextRow()
         n = n + 1
-        local r = v.rows[n] or CreateRow(v.content)
+        local r = v.rows[n] or CreateRow(v.content, v)
         v.rows[n] = r
         r:ClearAllPoints()
         r:SetPoint("TOPLEFT", 0, -y)
@@ -379,12 +399,19 @@ function ns.DrawView(v)
             odd = false
             for _, e in ipairs(g.entries) do
                 odd = not odd
-                FillItemRow(NextRow(), e, odd)
+                FillItemRow(NextRow(), e, odd, v.selected == e.id)
             end
         end
         y = y + 4
     end
     for i = n + 1, #v.rows do v.rows[i]:Hide() end
+    if v.opts.onDraw then
+        local sel
+        for _, g in ipairs(data.groups) do
+            for _, e in ipairs(g.entries) do if e.id == v.selected then sel = e end end
+        end
+        v.opts.onDraw(sel)
+    end
     v.content:SetHeight(math.max(y, 10))
 
     if #data.groups == 0 then

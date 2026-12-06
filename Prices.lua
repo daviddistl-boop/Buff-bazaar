@@ -111,7 +111,10 @@ end
 local function Legacy()
     return type(QueryAuctionItems) == "function" and type(GetAuctionItemInfo) == "function"
 end
-function ns.CanScan() return ahOpen and not scan.running and (Modern() or Legacy()) and true or false end
+function ns.CanScan()
+    if ns.buy and (ns.buy.state == "pricing" or ns.buy.state == "buying") then return false end
+    return ahOpen and not scan.running and (Modern() or Legacy()) and true or false
+end
 
 local ENHANCE_CLASS = 8 -- Gegenstandsverbesserung (eigene Klasse im modernen Client)
 

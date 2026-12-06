@@ -23,6 +23,16 @@ Languages: English and German (follows your game client).
 - Columns: how many you own (bags and bank), level, effect, price, price per point (per 100 points for potions that restore hundreds).
 - Click a row while the auction house is open: it searches for that item. Shift-click links it in chat.
 
+## Tab in the auction house
+A tab **Potions & scrolls** at the bottom of the auction house window: the same list on the left, a buy area on the right.
+1. Click an item, set the quantity.
+2. **Check price** asks the auction house for the current total (nothing is bought yet).
+3. **Buy** buys exactly that. A red warning shows when the price is more than 50 % above the usual price.
+
+Commodities can be bought in any quantity; single auctions (and the old auction house) one stack per click –
+always the cheapest per item, never your own. Purchases arrive by mail.
+Turn the tab off or let it open first in the settings.
+
 ## Prices
 Like OneForAll's Cheap Upgrades:
 1. **Own scan** – open the auction house and press **Scan AH** (or `/potionpicker scan`).
