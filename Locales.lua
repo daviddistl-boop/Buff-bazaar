@@ -219,4 +219,12 @@ if LOCALE == "deDE" then
     L["All stocked up! A group comes back as soon as something is missing. Change the amounts under \"Stock\" in the auction house tab."] = "Alles aufgefüllt! Eine Gruppe erscheint wieder, sobald etwas fehlt. Die Mengen änderst du unter \"Vorrat\" im Auktionshaus-Reiter."
     L["Hide groups that are stocked up"] = "Volle Gruppen ausblenden"
     L["A group with a target amount disappears once you have enough – and comes back when something is missing."] = "Eine Gruppe mit Ziel-Menge verschwindet, sobald du genug hast – und kommt wieder, wenn etwas fehlt."
+    L["Buy by clicking"] = "Kauf per Klick"
+    L["Click a row: check the price. Click it again: buy."] = "Klick auf eine Zeile: Preis prüfen. Noch ein Klick: kaufen."
+    L["Not when the price is more than 50 % above the usual price – then only the Buy button buys."] = "Nicht, wenn der Preis mehr als 50 % über dem üblichen liegt – dann kauft nur der Knopf „Kaufen“."
+    L["Click: check price – click again: buy"] = "Klick: Preis prüfen – noch ein Klick: kaufen"
+    L["Click the row again to buy."] = "Klick noch einmal auf die Zeile, um zu kaufen."
+    L["Only the Buy button buys now."] = "Jetzt kauft nur der Knopf „Kaufen“."
+    L["({n} in the mail)"] = "({n} in der Post)"
+    L["{n} bought, still in the mail – already counted."] = "{n} gekauft, liegen noch in der Post – zählen schon mit."
 end

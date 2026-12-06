@@ -77,6 +77,9 @@ local function SettingsRows()
             { set = function(value) ns.S.ahTab = value and true or false ns.UpdateAuctionTab() ns.SettingsChanged() end }),
         toggle(L["Open this tab with the auction house"], L["Shows the list first instead of Blizzard's buy page."], "ahOpenTab", nil,
             { indent = true, enabled = function() return ns.S.ahTab end }),
+        toggle(L["Buy by clicking"], L["Click a row: check the price. Click it again: buy."], "quickBuy",
+            L["Not when the price is more than 50 % above the usual price – then only the Buy button buys."],
+            { indent = true, enabled = function() return ns.S.ahTab end }),
         { type = "heading", text = L["Prices"] },
         {
             type = "dropdown", label = L["Price source"],

@@ -143,7 +143,8 @@ local function RowTooltip(row)
         if e.noUse then GameTooltip:AddLine(e.applyNote, 1, .5, .3, true) else GameTooltip:AddLine(e.applyNote, .3, 1, .4, true) end
     end
     local hint = L["Shift-click: link in chat"]
-    if row.view and row.view.opts.onSelect then hint = L["Click: select to buy"]
+    if row.view and row.view.opts.onSelect then
+        hint = ns.S.quickBuy and L["Click: check price – click again: buy"] or L["Click: select to buy"]
     elseif ns.IsAuctionHouseOpen() then hint = L["Click: search in the auction house"] end
     GameTooltip:AddLine(hint, .5, .5, .5)
     GameTooltip:Show()
@@ -247,6 +248,7 @@ local function FillGroupRow(r, g, collapsed)
     elseif g.owned and g.owned > 0 then
         label = label .. "  |cff88bbff" .. ns.Subst(L["you have {n}"], { n = g.owned }) .. "|r"
     end
+    if g.incoming then label = label .. " |cffbbbbbb" .. ns.Subst(L["({n} in the mail)"], { n = g.incoming }) .. "|r" end
     if collapsed and g.best then
         label = label .. "  |cffaaaaaa" .. L["best:"] .. "|r " .. QualityColor(g.best.quality) .. g.best.name .. "|r"
     end
@@ -292,6 +294,9 @@ function ns.GroupTooltip(row)
     for _, line in ipairs(g.note or {}) do GameTooltip:AddLine(line, 1, 1, 1, true) end
     if g.target then
         GameTooltip:AddLine(ns.Subst(L["Target: {t} – you have {n}."], { t = g.target, n = g.owned }), .6, .8, 1)
+    end
+    if g.incoming then
+        GameTooltip:AddLine(ns.Subst(L["{n} bought, still in the mail – already counted."], { n = g.incoming }), .7, .7, .7, true)
     end
     GameTooltip:AddLine(L["Click: fold / unfold"], .5, .5, .5)
     GameTooltip:AddLine(L["Right-click: how many you want to have"], .5, .5, .5)

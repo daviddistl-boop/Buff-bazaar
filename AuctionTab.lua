@@ -64,6 +64,7 @@ local function DrawPane()
     local e = selected
     local b = ns.buy
     pane.gold:SetText(L["Your gold:"] .. " " .. ns.Money(GetMoney and GetMoney() or 0))
+    if pane.quick then pane.quick:SetChecked(ns.S.quickBuy and true or false) end
     if not e then
         pane.icon:SetTexture(134400)
         pane.name:SetText("|cff999999" .. L["Pick something from the list."] .. "|r")
@@ -84,6 +85,9 @@ local function DrawPane()
             .. (e.isBest and "  |cffffd100★|r" or ""),
     }
     if e.owned > 0 then lines[#lines + 1] = "|cff88bbff" .. ns.OwnedText(e) .. "|r" end
+    if e.incoming and e.incoming > 0 then
+        lines[#lines + 1] = "|cffbbbbbb" .. ns.Subst(L["({n} in the mail)"], { n = e.incoming }) .. "|r"
+    end
     if e.missing and e.missing > 0 then
         lines[#lines + 1] = "|cffff8040" .. ns.Subst(L["Group target: {n} still missing."], { n = e.missing }) .. "|r"
     end
@@ -106,9 +110,12 @@ local function DrawPane()
             txt = txt .. "\n|cff999999" .. L["Sold as a stack – one stack per click."] .. "|r"
         end
         -- deutlich teurer als erwartet? (Preis aus Scan/Auctionator)
-        if b.expected and b.unit > b.expected * 1.5 then
+        if ns.BuyOverpriced() then
             txt = txt .. "\n|cffff5555" .. ns.Subst(L["Careful: {pct} % above the usual price!"],
                 { pct = math.floor((b.unit / b.expected - 1) * 100 + 0.5) }) .. "|r"
+            if ns.S.quickBuy then txt = txt .. "\n|cffff5555" .. L["Only the Buy button buys now."] .. "|r" end
+        elseif ns.S.quickBuy then
+            txt = txt .. "\n|cff55ff66" .. L["Click the row again to buy."] .. "|r"
         end
         pane.status:SetText(txt)
         pane.main:SetText(L["Buy"])
@@ -336,6 +343,27 @@ local function BuildPane(parent)
         C_Timer.After(0.1, function() if ns.SearchAH then ns.SearchAH(e) end end)
     end)
 
+    -- Kauf per Klick direkt hier umschaltbar
+    local qb = CreateFrame("CheckButton", nil, buy, "UICheckButtonTemplate")
+    qb:SetSize(22, 22)
+    qb:SetPoint("BOTTOMLEFT", 6, 30)
+    qb.label = Text(buy)
+    qb.label:SetPoint("LEFT", qb, "RIGHT", 2, 0)
+    qb.label:SetText(L["Buy by clicking"])
+    qb:SetScript("OnClick", function(self)
+        ns.S.quickBuy = self:GetChecked() and true or false
+        DrawPane()
+    end)
+    qb:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOPLEFT")
+        GameTooltip:AddLine(L["Buy by clicking"])
+        GameTooltip:AddLine(L["Click a row: check the price. Click it again: buy."], 1, 1, 1, true)
+        GameTooltip:AddLine(L["Not when the price is more than 50 % above the usual price – then only the Buy button buys."], 1, .5, .3, true)
+        GameTooltip:Show()
+    end)
+    qb:SetScript("OnLeave", GameTooltip_Hide)
+    pane.quick = qb
+
     pane.gold = Text(pane)
     pane.gold:SetPoint("BOTTOMLEFT", 10, 12)
     SetMode(pane.mode or "stock")
@@ -434,11 +462,25 @@ local function CreatePage(host, kind)
     view = ns.BuildView(listFrame, {
         titleX = kind == "modern" and 62 or 12, -- Platz fuer das Portrait oben links
         onSelect = function(e)
+            -- Kauf per Klick: zweiter Klick auf dieselbe Zeile kauft (der Klick ist die noetige Maus-Aktion)
+            local again = ns.S.quickBuy and ns.buy.state == "confirm" and ns.buy.itemID == e.id
+            if again and not ns.BuyOverpriced() then
+                selected = e
+                ns.BuyConfirm()
+                if pane.mode ~= "buy" then SetMode("buy") else DrawPane() end
+                return
+            end
             if ns.buy.state == "confirm" and ns.buy.itemID ~= e.id then ns.BuyCancel() end
             selected = e
-            -- fehlt in der Gruppe noch etwas zur Ziel-Menge, gleich diese Menge vorschlagen
-            if e.missing and e.missing > 0 and pane and pane.qty then pane.qty:SetText(tostring(e.missing)) end
+            -- Menge: was in der Gruppe zur Mindestmenge fehlt (gekaufte Ware in der Post zaehlt schon mit), sonst 1
+            if pane and pane.qty then
+                pane.qty:SetText(tostring((e.missing and e.missing > 0) and e.missing or 1))
+            end
             if pane.mode ~= "buy" then SetMode("buy") else DrawPane() end
+            -- Kauf per Klick: erster Klick fragt gleich den Preis an
+            if ns.S.quickBuy and not again and ns.buy.state ~= "pricing" and ns.buy.state ~= "buying" and ns.CanBuy() then
+                ns.BuyPrepare(e, Qty())
+            end
         end,
         onDraw = function(e, data)
             if e then selected = e end
@@ -480,4 +522,4 @@ ev:SetScript("OnEvent", function(_, event)
 end)
 
 -- fuer die Tests
-function ns.AuctionPane() return pane end
+function ns.AuctionPane() return pane, view end

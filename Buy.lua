@@ -36,6 +36,11 @@ end
 -- "idle", "pricing", "confirm", "buying", "done", "error"
 function ns.BuyState() return buy.state end
 
+-- Preis deutlich (mehr als 50 %) ueber dem erwarteten? Dann kein Kauf per Klick auf die Zeile.
+function ns.BuyOverpriced()
+    return buy.expected and buy.unit and buy.unit > buy.expected * 1.5 or false
+end
+
 function ns.CanBuy()
     return ns.IsAuctionHouseOpen() and not ns.scanState.running and (Modern() or Legacy()) and true or false
 end
@@ -194,6 +199,7 @@ function ns.BuyConfirm()
         C_Timer.After(3, function()
             if buy.state == "buying" and buy.token == token then
                 ns.Print(ns.Subst(L["Purchase sent: {n}x {item} for {price}."], { n = buy.stack, item = buy.name, price = ns.Money(buy.total) }))
+                ns.AddIncoming(buy.itemID, buy.stack)
                 Reset("done", L["Purchase sent – it arrives in your mailbox."])
                 ns.RequestRefresh()
             end
@@ -228,12 +234,14 @@ ev:SetScript("OnEvent", function(_, event, a, b)
     elseif event == "COMMODITY_PURCHASE_SUCCEEDED" then
         if buy.state == "buying" and buy.kind == "commodity" then
             ns.Print(ns.Subst(L["Bought {n}x {item} for {price}."], { n = buy.qty, item = buy.name, price = ns.Money(buy.total) }))
+            ns.AddIncoming(buy.itemID, buy.qty)
             Reset("done", L["Bought – it arrives in your mailbox."])
             ns.RequestRefresh()
         end
     elseif event == "AUCTION_HOUSE_PURCHASE_COMPLETED" then
         if buy.state == "buying" and buy.kind == "item" and (a == nil or a == buy.auctionID) then
             ns.Print(ns.Subst(L["Bought {n}x {item} for {price}."], { n = buy.stack, item = buy.name, price = ns.Money(buy.total) }))
+            ns.AddIncoming(buy.itemID, buy.stack)
             Reset("done", L["Bought – it arrives in your mailbox."])
             ns.RequestRefresh()
         end

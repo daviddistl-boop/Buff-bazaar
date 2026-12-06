@@ -526,6 +526,25 @@ local fap
 for _, g in ipairs(d2.groups) do for _, e in ipairs(g.entries) do if e.id == 5634 then fap = e end end end
 eq("owned without price shown", fap and fap.owned, 4)
 eq("owned in bags", fap and fap.ownedBags, 1)
+
+-- Gekauft, noch in der Post: zaehlt zum Vorrat, bis es in den Taschen ist
+ns.AddIncoming(5634, 5)
+eq("incoming after buy", ns.Incoming(5634), 5)
+local function FapGroup()
+    for _, g in ipairs(ns.BuildList().stock) do for _, e in ipairs(g.entries) do if e.id == 5634 then return g end end end
+end
+eq("group counts mail", FapGroup().owned, 9)
+eq("group incoming", FapGroup().incoming, 5)
+OWNED[5634] = { 3, 6 } -- 2 aus der Post geholt
+eq("incoming shrinks", ns.Incoming(5634), 3)
+GetInboxNumItems = function() return 1 end
+GetInboxItem = function(i, j) if j == 1 then return "Free Action Potion", 5634, 0, 1 end end
+ns.CheckInbox()
+eq("inbox caps incoming", ns.Incoming(5634), 1)
+GetInboxItem = function() end
+ns.CheckInbox()
+eq("empty inbox clears incoming", ns.Incoming(5634), 0)
+GetInboxNumItems, GetInboxItem = nil, nil
 OWNED = nil
 
 ns.S.sortMode = "value"
@@ -685,6 +704,30 @@ eq("not enough gold", ns.buy.state, "error")
 ns.BuyConfirm()
 eq("no purchase without gold", #bought, 2)
 money = 1000000
+
+-- Kauf per Klick: erster Klick prueft den Preis, zweiter Klick auf dieselbe Zeile kauft
+do
+    local _, V = ns.AuctionPane()
+    local e = { id = 13446, name = "Major Healing Potion", price = 25000, kind = "heal", show = "", owned = 0, usable = true }
+    local before = #bought
+    ns.S.quickBuy = false
+    V.opts.onSelect(e)
+    eq("no quick buy: only select", ns.buy.state ~= "confirm" or ns.buy.itemID ~= e.id, true)
+    ns.S.quickBuy = true
+    V.opts.onSelect(e)
+    eq("quick buy: first click checks price", ns.buy.state, "confirm")
+    eq("quick buy: nothing bought yet", #bought, before)
+    V.opts.onSelect(e)
+    eq("quick buy: second click buys", #bought, before + 1)
+    -- deutlich teurer als ueblich: zweiter Klick kauft nicht
+    local cheap = { id = 13446, name = "Major Healing Potion", price = 5000, kind = "heal", show = "", owned = 0, usable = true }
+    V.opts.onSelect(cheap)
+    eq("quick buy overpriced confirm", ns.buy.state, "confirm")
+    V.opts.onSelect(cheap)
+    eq("quick buy: overpriced not bought", #bought, before + 1)
+    ns.BuyCancel()
+    ns.S.quickBuy = false
+end
 
 -- Abbrechen gibt die Massenware frei
 ns.BuyPrepare(heal, 2)

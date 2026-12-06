@@ -23,6 +23,7 @@ local DEFAULTS = {
     restockOnly   = false,   -- nur Gruppen zeigen, bei denen zur Ziel-Menge noch etwas fehlt
     hideStocked   = true,    -- Gruppen ausblenden, deren Ziel-Menge erreicht ist (bis wieder etwas fehlt)
     ahTab         = true,    -- eigener Reiter "Buff Bazaar" im Auktionshaus
+    quickBuy      = false,   -- AH-Reiter: Klick auf Zeile prueft den Preis, zweiter Klick kauft
     ahOpenTab     = false,   -- beim Oeffnen des AH gleich diesen Reiter zeigen
     types = { potion = true, elixir = true, flask = true, scroll = true, weapon = true, shield = true, armorkit = true },
 }
@@ -50,6 +51,7 @@ local function InitDB()
     db.collapsed = type(db.collapsed) == "table" and db.collapsed or { other = true }
     db.prices = type(db.prices) == "table" and db.prices or {}
     db.targets = type(db.targets) == "table" and db.targets or {}
+    db.incoming = type(db.incoming) == "table" and db.incoming or {}
     ns.S = db.settings
     ns.db = db
 end
@@ -71,6 +73,62 @@ function ns.SetTarget(kind, n)
     local key = CharKey()
     ns.db.targets[key] = ns.db.targets[key] or {}
     ns.db.targets[key][kind] = n > 0 and n or nil
+    ns.RequestRefresh()
+end
+
+---------------------------------------------------------------------------
+-- Gekauft, aber noch in der Post: zaehlt schon zum Vorrat, damit nichts doppelt gekauft wird
+-- je Charakter und Gegenstand: n = gekauft, base = Anzahl (Taschen+Bank) beim Kauf, t = Zeitpunkt
+---------------------------------------------------------------------------
+local INCOMING_MAX_AGE = 7 * 24 * 3600
+
+local function IncomingList()
+    local key = CharKey()
+    ns.db.incoming[key] = ns.db.incoming[key] or {}
+    return ns.db.incoming[key]
+end
+
+function ns.Incoming(id)
+    local list = IncomingList()
+    local rec = list[id]
+    if not rec then return 0 end
+    local count = (GetItemCount and GetItemCount(id, true)) or 0
+    local left = rec.n - math.max(0, count - rec.base)
+    if left <= 0 or (time() - (rec.t or 0)) > INCOMING_MAX_AGE then
+        list[id] = nil
+        return 0
+    end
+    return left
+end
+
+function ns.AddIncoming(id, n)
+    if not id or not n or n <= 0 then return end
+    local left = ns.Incoming(id)
+    IncomingList()[id] = { n = left + n, base = (GetItemCount and GetItemCount(id, true)) or 0, t = time() }
+    ns.RequestRefresh()
+end
+
+-- Briefkasten offen: mehr als dort liegt, kann nicht mehr unterwegs sein
+function ns.CheckInbox()
+    if not GetInboxNumItems or not GetInboxItem then return end
+    local list = IncomingList()
+    if not next(list) then return end
+    local inMail = {}
+    local maxAttach = ATTACHMENTS_MAX_RECEIVE or 16
+    for i = 1, (GetInboxNumItems() or 0) do
+        for j = 1, maxAttach do
+            local ok, _, itemID, _, count = pcall(GetInboxItem, i, j)
+            if ok and itemID then inMail[itemID] = (inMail[itemID] or 0) + (count or 1) end
+        end
+    end
+    for id, rec in pairs(list) do
+        local left = ns.Incoming(id)
+        local mail = inMail[id] or 0
+        if left > mail then
+            if mail == 0 then list[id] = nil
+            else rec.n = mail rec.base = (GetItemCount and GetItemCount(id, true)) or 0 end
+        end
+    end
     ns.RequestRefresh()
 end
 
@@ -211,8 +269,9 @@ function ns.BuildList()
                 if d.minLevel > level + (S.levelAhead or 0) then ok = false end
                 local price, src, age = ns.GetPrice(id)
                 local owned = (GetItemCount and GetItemCount(id, true)) or 0
-                -- was du schon hast, steht immer drin – auch ohne AH-Preis
-                if not price and not S.showNoPrice and owned == 0 then ok = false end
+                local incoming = ns.Incoming(id)
+                -- was du schon hast (oder in der Post), steht immer drin – auch ohne AH-Preis
+                if not price and not S.showNoPrice and owned == 0 and incoming == 0 then ok = false end
                 if ok then
                     total = total + 1
                     local e = {
@@ -220,7 +279,7 @@ function ns.BuildList()
                         minLevel = d.minLevel, usable = d.minLevel <= level,
                         type = eff.type, kind = eff.kind, amount = eff.amount, show = eff.show, text = eff.text, duration = eff.duration,
                         price = price, src = src, age = age,
-                        owned = owned, ownedBags = (GetItemCount and GetItemCount(id)) or 0,
+                        owned = owned, ownedBags = (GetItemCount and GetItemCount(id)) or 0, incoming = incoming,
                     }
                     ns.RateApplied(e, applied)
                     if price and eff.amount and eff.amount > 0 then e.perPoint = price / eff.amount end
@@ -269,8 +328,11 @@ function ns.BuildList()
                 return a.name < b.name
             end)
             -- Vorrat: wie viele du von dieser Wirkung schon hast, und das Staerkste davon
-            local ownedTotal, ownedBest = 0, nil
+            local ownedTotal, ownedBest, incomingTotal = 0, nil, 0
             for _, e in ipairs(entries) do
+                -- gekauft und noch in der Post: zaehlt mit
+                ownedTotal = ownedTotal + e.incoming
+                incomingTotal = incomingTotal + e.incoming
                 if e.owned > 0 then
                     ownedTotal = ownedTotal + e.owned
                     if e.usable and (not ownedBest or e.amount > ownedBest.amount) then ownedBest = e end
@@ -282,7 +344,7 @@ function ns.BuildList()
             for _, e in ipairs(entries) do e.missing = missing end
             local g = {
                 kind = kind, label = ns.GroupLabel(kind), entries = entries, best = best, value = value,
-                owned = ownedTotal, ownedBest = ownedBest, note = ns.AppliedNote(kind, applied),
+                owned = ownedTotal, incoming = incomingTotal > 0 and incomingTotal or nil, ownedBest = ownedBest, note = ns.AppliedNote(kind, applied),
                 target = target > 0 and target or nil, missing = missing,
             }
             stock[#stock + 1] = g
@@ -362,6 +424,7 @@ ev:RegisterEvent("BAG_UPDATE_DELAYED")
 ev:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 ev:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
 pcall(ev.RegisterEvent, ev, "UNIT_INVENTORY_CHANGED")
+pcall(ev.RegisterEvent, ev, "MAIL_INBOX_UPDATE")
 ev:SetScript("OnEvent", function(_, event, arg1)
     if event == "ADDON_LOADED" and arg1 == ADDON then
         InitDB()
@@ -369,6 +432,8 @@ ev:SetScript("OnEvent", function(_, event, arg1)
     elseif event == "PLAYER_LOGIN" then
         -- Gegenstandsdaten schon einmal anfordern, damit die Liste beim ersten Oeffnen fertig ist
         for _, id in ipairs(Candidates()) do ns.ItemData(id) end
+    elseif event == "MAIL_INBOX_UPDATE" then
+        if ns.db then ns.CheckInbox() end
     elseif event == "UNIT_INVENTORY_CHANGED" then
         -- Ruestungsset / Wetzstein angebracht
         if arg1 == "player" and ns.IsShown and ns.IsShown() then ns.RequestRefresh() end

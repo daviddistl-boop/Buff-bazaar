@@ -5,6 +5,11 @@
   have and a box for how many you want – open until you pick an item, so everyone sees it right away.
 - Groups that are stocked up are hidden until something is missing again (setting "Hide groups that are stocked up").
   The status line and the end of the list show which groups are full.
+- "Buy by clicking" (auction house tab and settings, off by default): click a row to check the price, click it
+  again to buy. Not when the price is more than 50 % above the usual one – then only the Buy button buys.
+- Clicking an item always fills in the amount still missing for the group's target (otherwise 1).
+- Bought items that are still in the mail count towards your stock, so nothing is bought twice. Opening the mailbox
+  corrects the count.
 - The title in the auction house tab is no longer covered by the portrait; the ★/€ legend moved into the tooltip of
   the column header so it no longer overlaps the columns.
 
