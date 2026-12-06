@@ -82,7 +82,8 @@ local function DrawPane()
         L["Price"] .. ": " .. (e.price and ns.Money(e.price) or "–") .. (e.isValue and "  |cff55ff66€|r" or "")
             .. (e.isBest and "  |cffffd100★|r" or ""),
     }
-    if e.owned > 0 then lines[#lines + 1] = ns.Subst(L["You have {n} (bags and bank)."], { n = e.owned }) end
+    if e.owned > 0 then lines[#lines + 1] = "|cff88bbff" .. ns.OwnedText(e) .. "|r" end
+    if e.applyNote then lines[#lines + 1] = (e.noUse and "|cffff8040" or "|cff55ff66") .. e.applyNote .. "|r" end
     if not e.usable then lines[#lines + 1] = "|cffff5555" .. ns.Subst(L["Usable from level {n}."], { n = e.minLevel }) .. "|r" end
     pane.info:SetText(table.concat(lines, "\n"))
     pane.show:SetEnabled(ns.IsAuctionHouseOpen())

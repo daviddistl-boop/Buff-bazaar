@@ -14,6 +14,9 @@ Languages: English and German (follows your game client).
   healing, armor, maximum health/mana, fire/frost/… protection, resistances and "Other" (swiftness, free action …).
 - **Weapon, shield and armor enhancements** in their own groups: sharpening stones and weightstones (weapon damage,
   critical strike), wizard and mana oils, armor kits and shield spikes.
+- **What is already applied:** armor kits and enchants on chest, legs, hands and feet, an active stone or oil on your
+  weapons, a spike on your shield. Enhancements that would improve nothing are marked *no gain*.
+- **What you already have:** owned items are always listed, the group header shows your stock (bags and bank).
 - **Only what helps your class** (a warrior sees no mana potions or Intellect scrolls). *Show all* turns that off.
 - **Only what you can use at your level** (optionally items for the next few levels, in red).
 - Per group:

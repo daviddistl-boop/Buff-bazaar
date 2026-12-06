@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0
+- Considers what is already applied:
+  - Armor kits: chest, legs, hands and feet – free, armor kit (with its value) or another enchant.
+    Kits that improve nothing are marked "no gain" and never become ★ or €.
+  - Weapons: active sharpening stone / oil and how many minutes are left.
+  - Shield: no shield equipped or a spike already on it – shield spikes are marked "no gain".
+  - Each enhancement group shows an "Applied:" line.
+- Your stock: items you own are always listed (even without an auction house price), the group header shows how many
+  you have, the tooltip splits bags and bank.
+
 ## 0.3.0
 - New: tab "Potions & scrolls" at the bottom of the auction house. Left the list, right a buy area:
   pick an item, set the quantity, "Check price" asks the auction house for the real total, "Buy" buys exactly that.

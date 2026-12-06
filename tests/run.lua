@@ -95,7 +95,10 @@ C_Item = {
         if not d then return nil end
         return id, "", "", "", 134400, d.classID or 0, d.subClassID or 1
     end,
-    GetItemCount = function(id) return id == 13446 and 3 or 0 end,
+    GetItemCount = function(id, bank)
+        if OWNED and OWNED[id] then return bank and OWNED[id][2] or OWNED[id][1] end
+        return id == 13446 and 3 or 0
+    end,
     RequestLoadItemDataByID = function() end,
 }
 C_TooltipInfo = {
@@ -317,6 +320,36 @@ AUCTIONATOR_PRICES = {
     [12404] = 3000, [2871] = 400, [18262] = 50000, [20749] = 60000, [15564] = 20000, [8173] = 6000, [12645] = 70000,
 }
 
+-- Angelegte Ausruestung: Brust frei, Beine mit Ruestungsset +32, Haende verzaubert, Fuesse leer,
+-- Schild ohne Verzauberung, Waffe mit Wetzstein (noch 12 Min.)
+Enum = { TooltipDataLineType = { ItemEnchantmentPermanent = 15, ItemEnchantmentTemporary = 16 } }
+ENCHANTED_TOOLTIP_LINE = "Enchanted: %s"
+EQUIPPED = {
+    [5] = { link = "|Hitem:2000::::|h[Chest]|h" },
+    [7] = { link = "|Hitem:2001:18:::|h[Legs]|h", enchant = "Reinforced (+32 Armor)" },
+    [10] = { link = "|Hitem:2002:927:::|h[Hands]|h", enchant = "+7 Strength" },
+    [17] = { link = "|Hitem:2003::::|h[Shield]|h", shield = true },
+    [16] = { link = "|Hitem:2004::::|h[Sword]|h", temp = "Sharpened (+8 Damage) (12 min)" },
+}
+function GetInventoryItemLink(_, slot) return EQUIPPED[slot] and EQUIPPED[slot].link end
+function GetWeaponEnchantInfo()
+    if EQUIPPED[16] and EQUIPPED[16].temp then return true, 12 * 60000, 0, 1643, false end
+    return false
+end
+C_TooltipInfo.GetInventoryItem = function(_, slot)
+    local e = EQUIPPED[slot]
+    local lines = { { leftText = "Item" } }
+    if e and e.enchant then lines[#lines + 1] = { leftText = "|cff00ff00" .. e.enchant .. "|r", type = 15 } end
+    if e and e.temp then lines[#lines + 1] = { leftText = e.temp, type = 16 } end
+    return { lines = lines }
+end
+local realInstant = C_Item.GetItemInfoInstant
+C_Item.GetItemInfoInstant = function(id)
+    if type(id) == "string" and id:find("item:2003") then return 2003, "", "", "", 1, 4, 6 end
+    if type(id) == "string" then return 2000, "", "", "", 1, 4, 1 end
+    return realInstant(id)
+end
+
 ns = LoadAddon()
 Fire("ADDON_LOADED", "PotionPicker")
 eq("panel registered", ns.panelRegistered, true)
@@ -362,6 +395,56 @@ eq("armor kit value", byKind["armorkit/armor"].value.name, "Thick Armor Kit")
 eq("shield spike", byKind["shield/spike"] and byKind["shield/spike"].best.show, "20-30")
 eq("stone label", ns.GroupLabel("weapon/wdamage"), "Weapon damage (stones)")
 eq("oil label", ns.GroupLabel("weapon/sp"), "Weapon: Spell damage")
+
+-- Angebrachtes beruecksichtigen
+local applied = ns.Applied()
+eq("kit slot chest free", applied.kits[1].state, "free")
+eq("kit slot legs kit", applied.kits[2].state, "kit")
+eq("kit slot legs amount", applied.kits[2].amount, 32)
+eq("kit slot hands enchanted", applied.kits[3].state, "enchant")
+eq("kit slot feet empty", applied.kits[4].state, "empty")
+eq("shield free", applied.shield and applied.shield.state, "free")
+eq("weapon active", applied.weapon[1] and applied.weapon[1].minutes, 12)
+local kitGroup = byKind["armorkit/armor"]
+local thick, rugged
+for _, e in ipairs(kitGroup.entries) do
+    if e.name == "Thick Armor Kit" then thick = e end
+    if e.name == "Rugged Armor Kit" then rugged = e end
+end
+eq("rugged helps chest and legs", rugged.helpSlots, 2)
+eq("thick helps chest only", thick.helpSlots, 1)
+eq("kit note", kitGroup.note and #kitGroup.note, 4)
+eq("weapon note", byKind["weapon/wdamage"].note[1]:find("Sharpened", 1, true) ~= nil, true)
+eq("owned in group", byKind.heal.owned, 3)
+eq("owned best", byKind.heal.ownedBest and byKind.heal.ownedBest.name, "Major Healing Potion")
+
+-- alles schon mit +40 versehen: Ruestungssets bringen nichts mehr
+EQUIPPED[5].link = "|Hitem:2000:1843:::|h[Chest]|h"; EQUIPPED[5].enchant = "Reinforced (+40 Armor)"
+EQUIPPED[7].enchant = "Reinforced (+40 Armor)"
+local d2 = ns.BuildList()
+local kg
+for _, g in ipairs(d2.groups) do if g.kind == "armorkit/armor" then kg = g end end
+eq("kits useless now", kg.best, nil)
+eq("kits marked", kg.entries[1].noUse, true)
+-- kein Schild: Schildstacheln bringen nichts
+local shieldLink = EQUIPPED[17]
+EQUIPPED[17] = nil
+d2 = ns.BuildList()
+for _, g in ipairs(d2.groups) do if g.kind == "shield/spike" then kg = g end end
+eq("no shield: spike not best", kg.best, nil)
+EQUIPPED[17] = shieldLink
+EQUIPPED[5].link = "|Hitem:2000::::|h[Chest]|h"; EQUIPPED[5].enchant = nil
+EQUIPPED[7].enchant = "Reinforced (+32 Armor)"
+
+-- Was man hat, steht auch ohne Preis in der Liste
+ITEMS[5634] = { name = "Free Action Potion", subClassID = 1, minLevel = 20, tooltip = { "Use: Makes you immune to Stun and Movement Impairing effects for the next 30 sec." } }
+OWNED = { [5634] = { 1, 4 } } -- 1 in den Taschen, 4 mit Bank
+d2 = ns.BuildList()
+local fap
+for _, g in ipairs(d2.groups) do for _, e in ipairs(g.entries) do if e.id == 5634 then fap = e end end end
+eq("owned without price shown", fap and fap.owned, 4)
+eq("owned in bags", fap and fap.ownedBags, 1)
+OWNED = nil
 
 ns.S.sortMode = "value"
 data = ns.BuildList()

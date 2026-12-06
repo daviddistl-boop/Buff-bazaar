@@ -163,6 +163,7 @@ function ns.BuildList()
     local _, class = UnitClass("player")
     local relevant = ns.RelevantKinds(class)
     local byKind, pending, total = {}, 0, 0
+    local applied = ns.Applied()
 
     for _, id in ipairs(Candidates()) do
         local d = ns.ItemData(id)
@@ -176,7 +177,9 @@ function ns.BuildList()
                 if eff.kind == "other" and not S.showOther then ok = false end
                 if d.minLevel > level + (S.levelAhead or 0) then ok = false end
                 local price, src, age = ns.GetPrice(id)
-                if not price and not S.showNoPrice then ok = false end
+                local owned = (GetItemCount and GetItemCount(id, true)) or 0
+                -- was du schon hast, steht immer drin – auch ohne AH-Preis
+                if not price and not S.showNoPrice and owned == 0 then ok = false end
                 if ok then
                     total = total + 1
                     local e = {
@@ -184,8 +187,9 @@ function ns.BuildList()
                         minLevel = d.minLevel, usable = d.minLevel <= level,
                         type = eff.type, kind = eff.kind, amount = eff.amount, show = eff.show, text = eff.text,
                         price = price, src = src, age = age,
-                        owned = (GetItemCount and GetItemCount(id, true)) or 0,
+                        owned = owned, ownedBags = (GetItemCount and GetItemCount(id)) or 0,
                     }
+                    ns.RateApplied(e, applied)
                     if price and eff.amount and eff.amount > 0 then e.perPoint = price / eff.amount end
                     byKind[eff.kind] = byKind[eff.kind] or {}
                     table.insert(byKind[eff.kind], e)
@@ -202,7 +206,7 @@ function ns.BuildList()
             -- beste Wirkung (benutzbar, mit Preis)
             local best, maxAmount
             for _, e in ipairs(entries) do
-                if e.usable and e.price and (not maxAmount or e.amount > maxAmount
+                if e.usable and e.price and not e.noUse and (not maxAmount or e.amount > maxAmount
                     or (e.amount == maxAmount and e.price < best.price)) then
                     best, maxAmount = e, e.amount
                 end
@@ -211,7 +215,7 @@ function ns.BuildList()
             local value
             if maxAmount and maxAmount > 0 then
                 for _, e in ipairs(entries) do
-                    if e.usable and e.perPoint and e.amount >= maxAmount * share
+                    if e.usable and e.perPoint and not e.noUse and e.amount >= maxAmount * share
                         and (not value or e.perPoint < value.perPoint) then
                         value = e
                     end
@@ -222,6 +226,7 @@ function ns.BuildList()
 
             table.sort(entries, function(a, b)
                 if a.usable ~= b.usable then return a.usable end
+                if (a.noUse or false) ~= (b.noUse or false) then return not a.noUse end
                 if (a.price ~= nil) ~= (b.price ~= nil) then return a.price ~= nil end
                 if S.sortMode == "value" and a.perPoint and b.perPoint and a.perPoint ~= b.perPoint then
                     return a.perPoint < b.perPoint
@@ -230,7 +235,18 @@ function ns.BuildList()
                 if a.price and b.price and a.price ~= b.price then return a.price < b.price end
                 return a.name < b.name
             end)
-            groups[#groups + 1] = { kind = kind, label = ns.GroupLabel(kind), entries = entries, best = best, value = value }
+            -- Vorrat: wie viele du von dieser Wirkung schon hast, und das Staerkste davon
+            local ownedTotal, ownedBest = 0, nil
+            for _, e in ipairs(entries) do
+                if e.owned > 0 then
+                    ownedTotal = ownedTotal + e.owned
+                    if e.usable and (not ownedBest or e.amount > ownedBest.amount) then ownedBest = e end
+                end
+            end
+            groups[#groups + 1] = {
+                kind = kind, label = ns.GroupLabel(kind), entries = entries, best = best, value = value,
+                owned = ownedTotal, ownedBest = ownedBest, note = ns.AppliedNote(kind, applied),
+            }
         end
     end
     return { groups = groups, pending = pending, total = total }
@@ -296,6 +312,8 @@ ev:RegisterEvent("PLAYER_LOGIN")
 ev:RegisterEvent("PLAYER_LEVEL_UP")
 ev:RegisterEvent("BAG_UPDATE_DELAYED")
 ev:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+ev:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
+pcall(ev.RegisterEvent, ev, "UNIT_INVENTORY_CHANGED")
 ev:SetScript("OnEvent", function(_, event, arg1)
     if event == "ADDON_LOADED" and arg1 == ADDON then
         InitDB()
@@ -303,7 +321,11 @@ ev:SetScript("OnEvent", function(_, event, arg1)
     elseif event == "PLAYER_LOGIN" then
         -- Gegenstandsdaten schon einmal anfordern, damit die Liste beim ersten Oeffnen fertig ist
         for _, id in ipairs(Candidates()) do ns.ItemData(id) end
-    elseif event == "GET_ITEM_INFO_RECEIVED" or event == "BAG_UPDATE_DELAYED" or event == "PLAYER_LEVEL_UP" then
+    elseif event == "UNIT_INVENTORY_CHANGED" then
+        -- Ruestungsset / Wetzstein angebracht
+        if arg1 == "player" and ns.IsShown and ns.IsShown() then ns.RequestRefresh() end
+    elseif event == "GET_ITEM_INFO_RECEIVED" or event == "BAG_UPDATE_DELAYED" or event == "PLAYER_LEVEL_UP"
+        or event == "PLAYER_EQUIPMENT_CHANGED" then
         if ns.IsShown and ns.IsShown() then ns.RequestRefresh() end
     end
 end)

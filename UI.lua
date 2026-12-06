@@ -38,6 +38,15 @@ local function Age(sec)
     return ns.Subst(L["{n} days"], { n = math.floor(sec / 86400) })
 end
 
+-- "Du hast 4 (1 in den Taschen, 3 auf der Bank)."
+function ns.OwnedText(e)
+    local bank = (e.owned or 0) - (e.ownedBags or 0)
+    if bank > 0 then
+        return ns.Subst(L["You have {n} ({bags} in bags, {bank} in the bank)."], { n = e.owned, bags = e.ownedBags or 0, bank = bank })
+    end
+    return ns.Subst(L["You have {n} in your bags."], { n = e.owned })
+end
+
 local SOURCE_LABEL = { scan = L["own scan"], auctionator = "Auctionator", tsm = "TSM" }
 
 ---------------------------------------------------------------------------
@@ -128,7 +137,10 @@ local function RowTooltip(row)
     if e.isBest then GameTooltip:AddLine(L["Best effect you can use right now."], 1, .82, 0) end
     if e.isValue then GameTooltip:AddLine(L["Best value: lowest price per point among the strong ones."], .3, 1, .4, true) end
     if not e.usable then GameTooltip:AddLine(ns.Subst(L["Usable from level {n}."], { n = e.minLevel }), 1, .3, .3) end
-    if e.owned > 0 then GameTooltip:AddLine(ns.Subst(L["You have {n} (bags and bank)."], { n = e.owned }), .6, .8, 1) end
+    if e.owned > 0 then GameTooltip:AddLine(ns.OwnedText(e), .6, .8, 1) end
+    if e.applyNote then
+        if e.noUse then GameTooltip:AddLine(e.applyNote, 1, .5, .3, true) else GameTooltip:AddLine(e.applyNote, .3, 1, .4, true) end
+    end
     local hint = L["Shift-click: link in chat"]
     if row.view and row.view.opts.onSelect then hint = L["Click: select to buy"]
     elseif ns.IsAuctionHouseOpen() then hint = L["Click: search in the auction house"] end
@@ -176,7 +188,9 @@ local function CreateRow(content, v)
     r.name:SetPoint("LEFT", r.icon, "RIGHT", 6, 0)
     r.name:SetPoint("RIGHT", r.own, "LEFT", -6, 0)
 
-    r:SetScript("OnEnter", function(self) if self.entry then RowTooltip(self) end end)
+    r:SetScript("OnEnter", function(self)
+        if self.entry then RowTooltip(self) elseif self.group then ns.GroupTooltip(self) end
+    end)
     r:SetScript("OnLeave", GameTooltip_Hide)
     r:SetScript("OnClick", function(self, button)
         if self.group then
@@ -218,6 +232,9 @@ local function FillGroupRow(r, g, collapsed)
     local icon = g.best and g.best.icon or (g.entries[1] and g.entries[1].icon) or EMPTY_ICON
     r.icon:SetTexture(icon)
     local label = "|cffffd100" .. g.label .. "|r |cff999999(" .. #g.entries .. ")|r"
+    if g.owned and g.owned > 0 then
+        label = label .. "  |cff88bbff" .. ns.Subst(L["you have {n}"], { n = g.owned }) .. "|r"
+    end
     if collapsed and g.best then
         label = label .. "  |cffaaaaaa" .. L["best:"] .. "|r " .. QualityColor(g.best.quality) .. g.best.name .. "|r"
     end
@@ -232,6 +249,35 @@ local function FillGroupRow(r, g, collapsed)
         r.price:SetText("")
         r.per:SetText("")
     end
+end
+
+-- Hinweiszeile unter der Gruppe (was ist schon angebracht?)
+local function FillInfoRow(r, text)
+    r.group, r.entry = nil, nil
+    r.bg:SetColorTexture(0.25, 0.18, 0.40, 0.18)
+    r.toggle:SetText("")
+    r.icon:SetTexture(nil)
+    r.name:SetText("|cffbbbbbb" .. L["Applied:"] .. "|r " .. text)
+    r.own:SetText("")
+    r.lvl:SetText("")
+    r.eff:SetText("")
+    r.price:SetText("")
+    r.per:SetText("")
+end
+
+function ns.GroupTooltip(row)
+    local g = row.group
+    GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+    GameTooltip:AddLine(g.label)
+    if g.owned and g.owned > 0 and g.ownedBest then
+        GameTooltip:AddLine(ns.Subst(L["You have {n} of these; the strongest is {item}."],
+            { n = g.owned, item = g.ownedBest.name }), .6, .8, 1, true)
+    end
+    if g.best then GameTooltip:AddDoubleLine(L["best"], g.best.name, 1, .82, 0, 1, 1, 1) end
+    if g.value then GameTooltip:AddDoubleLine(L["best value"], g.value.name, .3, 1, .4, 1, 1, 1) end
+    for _, line in ipairs(g.note or {}) do GameTooltip:AddLine(line, 1, 1, 1, true) end
+    GameTooltip:AddLine(L["Click: fold / unfold"], .5, .5, .5)
+    GameTooltip:Show()
 end
 
 local function FillItemRow(r, e, odd, selected)
@@ -249,6 +295,7 @@ local function FillItemRow(r, e, odd, selected)
     local typ = ns.TYPE_LABEL[e.type] or e.type
     local name = QualityColor(e.quality) .. e.name .. "|r" .. badge .. "  |cff808080" .. typ .. "|r"
     if not e.usable then name = "|cff999999" .. e.name .. "|r  |cff808080" .. typ .. "|r" end
+    if e.noUse then name = "|cff999999" .. e.name .. "|r  |cffff8040" .. L["no gain"] .. "|r" end
     r.name:SetText(name)
     r.own:SetText(e.owned > 0 and ("|cff88bbff" .. e.owned .. "|r") or "")
     r.lvl:SetText(e.usable and ("|cff999999" .. e.minLevel .. "|r") or ("|cffff5555" .. e.minLevel .. "|r"))
@@ -395,6 +442,9 @@ function ns.DrawView(v)
     for _, g in ipairs(data.groups) do
         local collapsed = ns.db.collapsed[g.kind] and true or false
         FillGroupRow(NextRow(), g, collapsed)
+        if not collapsed and g.note and #g.note > 0 then
+            FillInfoRow(NextRow(), table.concat(g.note, "   ·   "))
+        end
         if not collapsed then
             odd = false
             for _, e in ipairs(g.entries) do
