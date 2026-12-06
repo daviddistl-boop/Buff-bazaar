@@ -1,0 +1,456 @@
+-- Potion Picker – Liste
+-- Wird in die Plugin-Seite von OneForAll gebaut (Plugin.lua) oder, ohne OneForAll, in ein eigenes Fenster.
+-- Aufbau: Kopfzeile (Status, Knoepfe) | Spaltenkoepfe | einklappbare Gruppen je Wirkung wie bei den Cheap Upgrades.
+
+local ADDON, ns = ...
+local L = ns.L
+
+local ROW_H = 22
+local HEAD_H = 58
+local EMPTY_ICON = 134400
+
+local COL = { per = 78, price = 92, eff = 74, lvl = 36, own = 34 } -- rechte Spalten (Breite)
+
+---------------------------------------------------------------------------
+-- Geld
+---------------------------------------------------------------------------
+function ns.Money(copper)
+    copper = math.floor((copper or 0) + 0.5)
+    local fn = (C_CurrencyInfo and C_CurrencyInfo.GetCoinTextureString) or GetCoinTextureString
+    if fn then return fn(copper) end
+    local g, s, c = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
+    if g > 0 then return string.format("%dg %ds", g, s) end
+    if s > 0 then return string.format("%ds %dc", s, c) end
+    return c .. "c"
+end
+
+-- Preis je Punkt: bei grossen Wirkungen (Heiltraenke ...) je 100 Punkte, sonst je Punkt
+local function PerText(e)
+    if not e.perPoint then return "" end
+    if e.amount >= 200 then return ns.Money(e.perPoint * 100) .. "|cff888888/100|r" end
+    return ns.Money(e.perPoint)
+end
+
+local function Age(sec)
+    if not sec then return "" end
+    if sec < 3600 then return ns.Subst(L["{n} min"], { n = math.max(1, math.floor(sec / 60)) }) end
+    if sec < 172800 then return ns.Subst(L["{n} h"], { n = math.floor(sec / 3600) }) end
+    return ns.Subst(L["{n} days"], { n = math.floor(sec / 86400) })
+end
+
+local SOURCE_LABEL = { scan = L["own scan"], auctionator = "Auctionator", tsm = "TSM" }
+
+---------------------------------------------------------------------------
+-- Bausteine
+---------------------------------------------------------------------------
+local function Text(parent, template, justify)
+    local fs = parent:CreateFontString(nil, "OVERLAY", template or "GameFontHighlightSmall")
+    fs:SetJustifyH(justify or "LEFT")
+    fs:SetWordWrap(false)
+    return fs
+end
+
+local function Button(parent, label, width)
+    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    b:SetSize(width or 110, 22)
+    b:SetText(label)
+    return b
+end
+
+local function Check(parent, label, get, set, tip)
+    local c = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
+    c:SetSize(22, 22)
+    local t = c.text or c.Text
+    if type(t) ~= "table" then t = Text(c, "GameFontHighlightSmall") end
+    t:ClearAllPoints()
+    t:SetPoint("LEFT", c, "RIGHT", 1, 0)
+    t:SetText(label)
+    c.label = t
+    c:SetScript("OnClick", function(self) set(self:GetChecked() and true or false) ns.SettingsChanged() end)
+    c.Sync = function(self) self:SetChecked(get() and true or false) end
+    if tip then
+        c:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:AddLine(label)
+            GameTooltip:AddLine(tip, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        c:SetScript("OnLeave", GameTooltip_Hide)
+    end
+    return c
+end
+
+---------------------------------------------------------------------------
+-- Auktionshaus-Suche nach einem Gegenstand (wenn offen)
+---------------------------------------------------------------------------
+local function SearchAH(e)
+    if not ns.IsAuctionHouseOpen() then return false end
+    local ah = _G.AuctionHouseFrame
+    if ah and ah.SearchBar and ah.SearchBar.SearchBox then
+        return pcall(function()
+            if ah.SetDisplayMode and AuctionHouseFrameDisplayMode then
+                ah:SetDisplayMode(AuctionHouseFrameDisplayMode.Buy)
+            end
+            ah.SearchBar.SearchBox:SetText(e.name)
+            ah.SearchBar:StartSearch()
+        end)
+    end
+    if _G.BrowseName and _G.AuctionFrameBrowse_Search then
+        return pcall(function()
+            if _G.AuctionFrameTab1 and _G.AuctionFrameTab1.Click then _G.AuctionFrameTab1:Click() end
+            _G.BrowseName:SetText(e.name)
+            _G.AuctionFrameBrowse_Search()
+        end)
+    end
+    return false
+end
+
+---------------------------------------------------------------------------
+-- Zeilen
+---------------------------------------------------------------------------
+local function RowTooltip(row)
+    local e = row.entry
+    GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
+    if e.link then GameTooltip:SetHyperlink(e.link) else GameTooltip:SetItemByID(e.id) end
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddDoubleLine(L["Effect"], ns.GroupLabel(e.kind) .. (e.show ~= "" and (" " .. e.show) or ""), 1, .82, 0, 1, 1, 1)
+    if e.price then
+        local src = SOURCE_LABEL[e.src] or e.src
+        if e.src == "scan" and e.age then src = src .. " (" .. Age(e.age) .. ")" end
+        GameTooltip:AddDoubleLine(L["Price"], ns.Money(e.price), 1, .82, 0, 1, 1, 1)
+        GameTooltip:AddDoubleLine(L["Source"], src, 1, .82, 0, 1, 1, 1)
+        if e.perPoint then GameTooltip:AddDoubleLine(L["Price per point"], PerText(e), 1, .82, 0, 1, 1, 1) end
+    else
+        GameTooltip:AddLine(L["No price yet – scan the auction house."], .6, .6, .6)
+    end
+    if e.isBest then GameTooltip:AddLine(L["Best effect you can use right now."], 1, .82, 0) end
+    if e.isValue then GameTooltip:AddLine(L["Best value: lowest price per point among the strong ones."], .3, 1, .4, true) end
+    if not e.usable then GameTooltip:AddLine(ns.Subst(L["Usable from level {n}."], { n = e.minLevel }), 1, .3, .3) end
+    if e.owned > 0 then GameTooltip:AddLine(ns.Subst(L["You have {n} (bags and bank)."], { n = e.owned }), .6, .8, 1) end
+    GameTooltip:AddLine(ns.IsAuctionHouseOpen() and L["Click: search in the auction house"] or L["Shift-click: link in chat"], .5, .5, .5)
+    GameTooltip:Show()
+end
+
+local function CreateRow(content)
+    local r = CreateFrame("Button", nil, content)
+    r:SetHeight(ROW_H)
+    r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    r.bg = r:CreateTexture(nil, "BACKGROUND")
+    r.bg:SetAllPoints()
+    local hl = r:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints()
+    hl:SetColorTexture(1, 1, 1, 0.07)
+
+    r.toggle = Text(r, "GameFontNormal")
+    r.toggle:SetPoint("LEFT", 4, 0)
+    r.toggle:SetWidth(14)
+
+    r.icon = r:CreateTexture(nil, "ARTWORK")
+    r.icon:SetSize(18, 18)
+    r.icon:SetPoint("LEFT", 20, 0)
+    r.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+
+    r.per = Text(r, nil, "RIGHT")
+    r.per:SetPoint("RIGHT", -6, 0)
+    r.per:SetWidth(COL.per)
+    r.price = Text(r, nil, "RIGHT")
+    r.price:SetPoint("RIGHT", r.per, "LEFT", -4, 0)
+    r.price:SetWidth(COL.price)
+    r.eff = Text(r, nil, "RIGHT")
+    r.eff:SetPoint("RIGHT", r.price, "LEFT", -4, 0)
+    r.eff:SetWidth(COL.eff)
+    r.lvl = Text(r, nil, "RIGHT")
+    r.lvl:SetPoint("RIGHT", r.eff, "LEFT", -4, 0)
+    r.lvl:SetWidth(COL.lvl)
+    r.own = Text(r, nil, "RIGHT")
+    r.own:SetPoint("RIGHT", r.lvl, "LEFT", -4, 0)
+    r.own:SetWidth(COL.own)
+
+    r.name = Text(r, "GameFontHighlight")
+    r.name:SetPoint("LEFT", r.icon, "RIGHT", 6, 0)
+    r.name:SetPoint("RIGHT", r.own, "LEFT", -6, 0)
+
+    r:SetScript("OnEnter", function(self) if self.entry then RowTooltip(self) end end)
+    r:SetScript("OnLeave", GameTooltip_Hide)
+    r:SetScript("OnClick", function(self, button)
+        if self.group then
+            ns.db.collapsed[self.group.kind] = not ns.db.collapsed[self.group.kind] or nil
+            ns.Redraw()
+            return
+        end
+        local e = self.entry
+        if not e then return end
+        if IsModifiedClick and IsModifiedClick("CHATLINK") and e.link then
+            if ChatEdit_InsertLink then ChatEdit_InsertLink(e.link) end
+            return
+        end
+        if IsModifiedClick and IsModifiedClick("DRESSUP") then return end
+        if button == "LeftButton" then SearchAH(e) end
+    end)
+    return r
+end
+
+local function QualityColor(q)
+    local c = (ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q or 1])
+    if c and c.hex then return c.hex end
+    return "|cffffffff"
+end
+
+local function FillGroupRow(r, g, collapsed)
+    r.group, r.entry = g, nil
+    r.bg:SetColorTexture(0.25, 0.18, 0.40, 0.45)
+    r.toggle:SetText(collapsed and "+" or "–")
+    r.toggle:Show()
+    local icon = g.best and g.best.icon or (g.entries[1] and g.entries[1].icon) or EMPTY_ICON
+    r.icon:SetTexture(icon)
+    local label = "|cffffd100" .. g.label .. "|r |cff999999(" .. #g.entries .. ")|r"
+    if collapsed and g.best then
+        label = label .. "  |cffaaaaaa" .. L["best:"] .. "|r " .. QualityColor(g.best.quality) .. g.best.name .. "|r"
+    end
+    r.name:SetText(label)
+    r.own:SetText("")
+    r.lvl:SetText("")
+    r.eff:SetText("")
+    if g.value and g.value.perPoint then
+        r.price:SetText("|cff55ff66" .. L["value:"] .. "|r")
+        r.per:SetText(PerText(g.value))
+    else
+        r.price:SetText("")
+        r.per:SetText("")
+    end
+end
+
+local function FillItemRow(r, e, odd)
+    r.group, r.entry = nil, e
+    r.bg:SetColorTexture(1, 1, 1, odd and 0.025 or 0)
+    r.toggle:SetText("")
+    r.icon:SetTexture(e.icon or EMPTY_ICON)
+    local badge = ""
+    if e.isBest then badge = badge .. " |cffffd100★|r" end
+    if e.isValue then badge = badge .. " |cff55ff66€|r" end
+    local typ = ns.TYPE_LABEL[e.type] or e.type
+    local name = QualityColor(e.quality) .. e.name .. "|r" .. badge .. "  |cff808080" .. typ .. "|r"
+    if not e.usable then name = "|cff999999" .. e.name .. "|r  |cff808080" .. typ .. "|r" end
+    r.name:SetText(name)
+    r.own:SetText(e.owned > 0 and ("|cff88bbff" .. e.owned .. "|r") or "")
+    r.lvl:SetText(e.usable and ("|cff999999" .. e.minLevel .. "|r") or ("|cffff5555" .. e.minLevel .. "|r"))
+    r.eff:SetText(e.show ~= "" and e.show or "–")
+    r.price:SetText(e.price and ns.Money(e.price) or "|cff666666–|r")
+    r.per:SetText(PerText(e))
+end
+
+---------------------------------------------------------------------------
+-- Ansicht in einen beliebigen Rahmen bauen
+---------------------------------------------------------------------------
+local views = {}
+
+local function StatusText()
+    local src = ns.PriceSources()
+    local parts = {}
+    local mode = ns.S.priceSource
+    if mode == "auto" then
+        local have = {}
+        local scanDB = ns.ScanDB()
+        if next(scanDB.items) then
+            have[#have + 1] = L["own scan"] .. " (" .. Age(time() - (scanDB.time or 0)) .. ")"
+        end
+        if src.auctionator then have[#have + 1] = "Auctionator" end
+        if src.tsm then have[#have + 1] = "TSM" end
+        parts[1] = L["Prices:"] .. " " .. (#have > 0 and table.concat(have, ", ") or ("|cffff5555" .. L["none yet – scan the auction house"] .. "|r"))
+    else
+        parts[1] = L["Prices:"] .. " " .. (SOURCE_LABEL[mode] or mode)
+        if mode ~= "scan" and not src[mode] then parts[1] = parts[1] .. " |cffff5555(" .. L["not installed"] .. ")|r" end
+    end
+    local _, class = UnitClass("player")
+    local cname = (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[class]) or class or ""
+    parts[2] = ns.S.showAll and L["all effects"] or ns.Subst(L["useful for {class}"], { class = cname })
+    return table.concat(parts, "  ·  ")
+end
+
+function ns.BuildView(parent)
+    local v = { parent = parent, rows = {} }
+
+    v.title = Text(parent, "GameFontNormalLarge")
+    v.title:SetPoint("TOPLEFT", 12, -10)
+    v.title:SetText(L["Potions & scrolls"])
+
+    v.status = Text(parent, "GameFontHighlightSmall")
+    v.status:SetPoint("TOPLEFT", v.title, "BOTTOMLEFT", 0, -4)
+    v.status:SetPoint("RIGHT", parent, "RIGHT", -250, 0)
+
+    v.scan = Button(parent, L["Scan AH"], 104)
+    v.scan:SetPoint("TOPRIGHT", -10, -8)
+    v.scan:SetScript("OnClick", function()
+        if ns.scanState.running then ns.StopScan() else ns.StartScan() end
+    end)
+    v.scan:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+        GameTooltip:AddLine(L["Scan AH"])
+        GameTooltip:AddLine(L["Reads the lowest price of every potion, elixir, flask and scroll on the auction house. The auction house must be open."], 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    v.scan:SetScript("OnLeave", GameTooltip_Hide)
+
+    v.sort = Button(parent, "", 120)
+    v.sort:SetPoint("RIGHT", v.scan, "LEFT", -6, 0)
+    v.sort:SetScript("OnClick", function()
+        ns.S.sortMode = ns.S.sortMode == "value" and "best" or "value"
+        ns.SettingsChanged()
+    end)
+
+    v.all = Check(parent, L["Show all"], function() return ns.S.showAll end, function(x) ns.S.showAll = x end,
+        L["Also show effects that do nothing for your class (e.g. Intellect for a warrior)."])
+    v.all:SetPoint("TOPRIGHT", v.scan, "BOTTOMRIGHT", -60, -4)
+
+    -- Spaltenkoepfe
+    local head = CreateFrame("Frame", nil, parent)
+    head:SetPoint("TOPLEFT", 8, -HEAD_H)
+    head:SetPoint("TOPRIGHT", -30, -HEAD_H)
+    head:SetHeight(16)
+    local function H(text, width, anchor, rel)
+        local fs = Text(head, "GameFontDisableSmall", "RIGHT")
+        fs:SetWidth(width)
+        fs:SetPoint("RIGHT", anchor, rel, rel == "RIGHT" and -6 or -4, 0)
+        fs:SetText(text)
+        return fs
+    end
+    local hPer = H(L["per point"], COL.per, head, "RIGHT")
+    local hPrice = H(L["Price"], COL.price, hPer, "LEFT")
+    local hEff = H(L["Effect"], COL.eff, hPrice, "LEFT")
+    local hLvl = H(L["Lvl"], COL.lvl, hEff, "LEFT")
+    H(L["Own"], COL.own, hLvl, "LEFT")
+    local hName = Text(head, "GameFontDisableSmall")
+    hName:SetPoint("LEFT", 44, 0)
+    hName:SetText(L["Item"] .. "   |cffffd100★|r " .. L["best"] .. "   |cff55ff66€|r " .. L["best value"])
+
+    -- Liste
+    local sf = CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate")
+    sf:SetPoint("TOPLEFT", 8, -(HEAD_H + 18))
+    sf:SetPoint("BOTTOMRIGHT", -30, 8)
+    local content = CreateFrame("Frame", nil, sf)
+    content:SetSize(10, 10)
+    sf:SetScrollChild(content)
+    sf:SetScript("OnSizeChanged", function(self, w) content:SetWidth(w) end)
+    v.sf, v.content = sf, content
+
+    v.empty = Text(content, "GameFontDisable", "CENTER")
+    v.empty:SetPoint("TOP", sf, "TOP", 0, -40)
+    v.empty:SetWidth(380)
+    v.empty:SetWordWrap(true)
+
+    parent:HookScript("OnShow", function() ns.RequestRefresh() end)
+    views[#views + 1] = v
+    ns.DrawView(v)
+    return v
+end
+
+function ns.DrawView(v)
+    if not v.parent:IsVisible() then return end
+    v.status:SetText(StatusText())
+    v.sort:SetText(ns.S.sortMode == "value" and L["Sort: value"] or L["Sort: strongest"])
+    v.all:Sync()
+    if ns.scanState.running then
+        v.scan:SetText(ns.Subst(L["Stop ({n})"], { n = ns.scanState.found }))
+        v.scan:Enable()
+    else
+        v.scan:SetText(L["Scan AH"])
+        if ns.CanScan() then v.scan:Enable() else v.scan:Disable() end
+    end
+
+    local data = ns.BuildList()
+    local width = v.sf:GetWidth()
+    if width and width > 0 then v.content:SetWidth(width) end
+    local y, n, odd = 0, 0, false
+    local function NextRow()
+        n = n + 1
+        local r = v.rows[n] or CreateRow(v.content)
+        v.rows[n] = r
+        r:ClearAllPoints()
+        r:SetPoint("TOPLEFT", 0, -y)
+        r:SetPoint("RIGHT", v.content, "RIGHT", 0, 0)
+        r:Show()
+        y = y + ROW_H
+        return r
+    end
+    for _, g in ipairs(data.groups) do
+        local collapsed = ns.db.collapsed[g.kind] and true or false
+        FillGroupRow(NextRow(), g, collapsed)
+        if not collapsed then
+            odd = false
+            for _, e in ipairs(g.entries) do
+                odd = not odd
+                FillItemRow(NextRow(), e, odd)
+            end
+        end
+        y = y + 4
+    end
+    for i = n + 1, #v.rows do v.rows[i]:Hide() end
+    v.content:SetHeight(math.max(y, 10))
+
+    if #data.groups == 0 then
+        local msg
+        if data.pending > 0 then
+            msg = L["Loading item data …"]
+        elseif not next(ns.ScanDB().items) and not ns.PriceSources().auctionator and not ns.PriceSources().tsm then
+            msg = L["No prices yet. Open the auction house and press \"Scan AH\" – or install Auctionator or TSM."]
+        else
+            msg = L["Nothing to show with the current filters."]
+        end
+        v.empty:SetText(msg)
+        v.empty:Show()
+    else
+        v.empty:Hide()
+    end
+    if data.pending > 0 then
+        -- Gegenstandsdaten kommen noch: gleich noch einmal
+        C_Timer.After(1, function() if v.parent:IsVisible() then ns.RequestRefresh() end end)
+    end
+end
+
+function ns.Redraw()
+    for _, v in ipairs(views) do ns.DrawView(v) end
+end
+
+function ns.IsShown()
+    for _, v in ipairs(views) do
+        if v.parent:IsVisible() then return true end
+    end
+    return false
+end
+
+---------------------------------------------------------------------------
+-- Eigenes Fenster (nur ohne OneForAll)
+---------------------------------------------------------------------------
+local standalone
+function ns.OpenStandalone()
+    if not standalone then
+        local f = CreateFrame("Frame", "PotionPickerFrame", UIParent, "BasicFrameTemplateWithInset")
+        f:SetSize(760, 500)
+        f:SetPoint("CENTER")
+        f:SetMovable(true)
+        f:EnableMouse(true)
+        f:RegisterForDrag("LeftButton")
+        f:SetScript("OnDragStart", f.StartMoving)
+        f:SetScript("OnDragStop", f.StopMovingOrSizing)
+        f:SetFrameStrata("HIGH")
+        if f.TitleText then f.TitleText:SetText("Potion Picker " .. ns.VERSION) end
+        tinsert(UISpecialFrames, "PotionPickerFrame")
+        local inner = CreateFrame("Frame", nil, f)
+        inner:SetPoint("TOPLEFT", 4, -24)
+        inner:SetPoint("BOTTOMRIGHT", -4, 4)
+        standalone = f
+        f:Show()
+        ns.BuildView(inner)
+        return
+    end
+    standalone:SetShown(not standalone:IsShown())
+end
+
+function ns.Open()
+    local api = ns.OFA()
+    if api and ns.panelRegistered and type(api.OpenPanel) == "function" then
+        local ok, res = pcall(api.OpenPanel, "potionpicker_main")
+        if ok and res ~= false then return end
+    end
+    ns.OpenStandalone()
+end

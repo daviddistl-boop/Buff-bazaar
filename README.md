@@ -1,0 +1,53 @@
+# Potion Picker
+
+**Which potions, elixirs, flasks and scrolls on the auction house are best for me – and which are the best value?**
+
+A plugin page for [OneForAll](https://www.curseforge.com/wow/addons/oneforall-forever) on WoW Forever, built like its *Cheap Upgrades*:
+one list, grouped and collapsible, with the best and the cheapest choice marked.
+It also works without OneForAll (own window via `/potionpicker`).
+
+Languages: English and German (follows your game client).
+
+## What it shows
+- Every potion, elixir, flask and scroll the auction house offers, **grouped by effect**:
+  healing potions, mana potions, Strength, Agility, Stamina, Intellect, Spirit, attack power, spell damage (per school),
+  healing, armor, maximum health/mana, fire/frost/… protection, resistances and "Other" (swiftness, free action …).
+- **Only what helps your class** (a warrior sees no mana potions or Intellect scrolls). *Show all* turns that off.
+- **Only what you can use at your level** (optionally items for the next few levels, in red).
+- Per group:
+  - **★ Best** – the strongest one you can use right now (with a price).
+  - **€ Best value** – the lowest price per point among those with at least 50 % of the best effect
+    (adjustable). Without this limit the "best value" would usually be the weakest potion.
+- Columns: how many you own (bags and bank), level, effect, price, price per point (per 100 points for potions that restore hundreds).
+- Click a row while the auction house is open: it searches for that item. Shift-click links it in chat.
+
+## Prices
+Like OneForAll's Cheap Upgrades:
+1. **Own scan** – open the auction house and press **Scan AH** (or `/potionpicker scan`).
+   It reads the lowest price of every consumable on the auction house in one go.
+2. **Auctionator** (its public API)
+3. **TradeSkillMaster** (`DBMinBuyout`, otherwise `DBMarket`)
+
+*Automatic* uses the own scan while it is fresh (24 h, adjustable), then Auctionator, then TSM.
+
+## How it knows what an item does
+It reads the item's "Use:" text from the tooltip (English and German), so new WoW Forever items work without anyone
+maintaining a list. The candidates come from OneForAll's alchemy recipes (`OneForAll_API.GetRecipes("Alchemy")`),
+a starter list (all scrolls and common potions), your bags and the auction house scan.
+
+## OneForAll
+Uses only the public `OneForAll_API` (version 1, see [docs/OneForAll_API.md](docs/OneForAll_API.md)):
+- page **Potions & scrolls** in the *3rd party plugins* tab (jigsaw symbol)
+- page **Potion Picker settings** in OneForAll's look
+- an element for the info bar (info bar → right-click → *Other addons*): click opens the list, right-click scans
+
+## Commands
+- `/potionpicker` or `/ppick` – open the list
+- `/potionpicker scan` – scan the auction house (it must be open)
+- `/potionpicker all` – show everything / only what helps your class
+- `/potionpicker check <item link or ID>` – how Potion Picker reads an item (to report wrong effects)
+
+## Development
+- `lua5.1 tests/run.lua` – tests outside the game (effect parsing in English and German, list, OneForAll registration, scan)
+- `python tools/build_zip.py` – builds `dist/PotionPicker-<version>.zip`
+- Release: see [RELEASE.md](RELEASE.md)

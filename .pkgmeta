@@ -1,0 +1,17 @@
+package-as: PotionPicker
+
+ignore:
+  - assets
+  - tools
+  - tests
+  - docs
+  - RELEASE.md
+
+# Wird bei jedem automatischen Upload als optionale Abhaengigkeit eingetragen
+optional-dependencies:
+  - oneforall-forever
+  - auctionator
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown

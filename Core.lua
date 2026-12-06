@@ -1,0 +1,319 @@
+-- Potion Picker – Kern
+-- Sammelt die Kandidaten (OneForAll-Alchemie, Startliste, Taschen, AH-Scan), liest ihre Wirkung,
+-- holt die Preise und baut daraus die Liste: pro Wirkung die beste und die preiswerteste Wahl.
+
+local ADDON, ns = ...
+local L = ns.L
+
+local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+ns.VERSION = (GetMeta and GetMeta(ADDON, "Version")) or "?"
+
+local GetItemCount = (C_Item and C_Item.GetItemCount) or GetItemCount
+
+local DEFAULTS = {
+    priceSource   = "auto",  -- "auto", "scan", "auctionator", "tsm"
+    scanFreshHours = 24,     -- "automatisch": eigener Scan gilt so lange vor Auctionator/TSM
+    autoScan      = false,   -- beim Oeffnen des AH scannen (hoechstens alle 30 Minuten)
+    sortMode      = "best",  -- "best" (staerkste Wirkung zuerst) oder "value" (Preis je Punkt)
+    showAll       = false,   -- auch Wirkungen, die fuer die Klasse nichts bringen
+    levelAhead    = 0,       -- auch Gegenstaende zeigen, die erst in X Leveln benutzbar sind
+    showNoPrice   = false,   -- auch Gegenstaende ohne Preis
+    showOther     = true,    -- Gruppe "Sonstiges" (Wasseratmung, Freiheit ...)
+    valueShare    = 50,      -- Preis-Tipp nur unter Gegenstaenden mit mind. X % der besten Wirkung
+    types = { potion = true, elixir = true, flask = true, scroll = true },
+}
+
+function ns.Print(msg)
+    print("|cff9f7fffPotion Picker|r: " .. tostring(msg))
+end
+
+local function ApplyDefaults(dst, src)
+    for k, v in pairs(src) do
+        if type(v) == "table" then
+            if type(dst[k]) ~= "table" then dst[k] = {} end
+            ApplyDefaults(dst[k], v)
+        elseif dst[k] == nil then
+            dst[k] = v
+        end
+    end
+end
+
+local function InitDB()
+    PotionPickerDB = type(PotionPickerDB) == "table" and PotionPickerDB or {}
+    local db = PotionPickerDB
+    db.settings = type(db.settings) == "table" and db.settings or {}
+    ApplyDefaults(db.settings, DEFAULTS)
+    db.collapsed = type(db.collapsed) == "table" and db.collapsed or { other = true }
+    db.prices = type(db.prices) == "table" and db.prices or {}
+    ns.S = db.settings
+    ns.db = db
+end
+
+---------------------------------------------------------------------------
+-- OneForAll-Schnittstelle (nur die oeffentliche OneForAll_API, siehe docs/OneForAll_API.md)
+---------------------------------------------------------------------------
+function ns.OFA()
+    local api = _G.OneForAll_API
+    if type(api) == "table" and (tonumber(api.version) or 0) >= 1 then return api end
+end
+
+-- Alchemie-Rezepte von OneForAll: hergestellte Gegenstaende (einmal holen, die API baut jedes Mal neue Tabellen)
+local ofaItems
+local function OfaAlchemyItems()
+    if ofaItems then return ofaItems end
+    ofaItems = {}
+    local api = ns.OFA()
+    if not (api and type(api.GetRecipes) == "function") then return ofaItems end
+    local ok, recipes = pcall(api.GetRecipes, "Alchemy")
+    if ok and type(recipes) == "table" then
+        for _, r in ipairs(recipes) do
+            if type(r) == "table" and tonumber(r.itemID) then ofaItems[#ofaItems + 1] = tonumber(r.itemID) end
+        end
+    end
+    return ofaItems
+end
+
+---------------------------------------------------------------------------
+-- Kandidaten
+---------------------------------------------------------------------------
+local function BagItems(add)
+    local C = C_Container
+    local numSlots = (C and C.GetContainerNumSlots) or GetContainerNumSlots
+    local itemID = (C and C.GetContainerItemID) or GetContainerItemID
+    if not (numSlots and itemID) then return end
+    for bag = 0, (NUM_BAG_SLOTS or 4) do
+        for slot = 1, numSlots(bag) or 0 do
+            local id = itemID(bag, slot)
+            if id then add(id) end
+        end
+    end
+end
+
+local function Candidates()
+    local seen, list = {}, {}
+    local function add(id)
+        id = tonumber(id)
+        if id and not seen[id] then seen[id] = true list[#list + 1] = id end
+    end
+    for _, id in ipairs(ns.KNOWN_ITEMS) do add(id) end
+    for _, id in ipairs(OfaAlchemyItems()) do add(id) end
+    for _, id in ipairs(ns.ScannedItems()) do add(id) end
+    BagItems(add)
+    return list
+end
+
+---------------------------------------------------------------------------
+-- Gruppen-Namen
+---------------------------------------------------------------------------
+local STAT_NAME = {
+    str = SPELL_STAT1_NAME or "Strength", agi = SPELL_STAT2_NAME or "Agility", sta = SPELL_STAT3_NAME or "Stamina",
+    int = SPELL_STAT4_NAME or "Intellect", spi = SPELL_STAT5_NAME or "Spirit",
+}
+local SCHOOL_NAME = {
+    fire = STRING_SCHOOL_FIRE or "Fire", frost = STRING_SCHOOL_FROST or "Frost", nature = STRING_SCHOOL_NATURE or "Nature",
+    shadow = STRING_SCHOOL_SHADOW or "Shadow", arcane = STRING_SCHOOL_ARCANE or "Arcane", holy = STRING_SCHOOL_HOLY or "Holy",
+}
+
+function ns.GroupLabel(kind)
+    local a, b = kind:match("^(%a+):(%a+)$")
+    if a == "stat" then
+        if b == "all" then return L["All stats"] end
+        return STAT_NAME[b] or b
+    elseif a == "sp" then
+        return ns.Subst(L["{school} spell damage"], { school = SCHOOL_NAME[b] or b })
+    elseif a == "absorb" then
+        return ns.Subst(L["{school} protection"], { school = SCHOOL_NAME[b] or b })
+    elseif a == "resist" then
+        if b == "all" then return L["All resistances"] end
+        return ns.Subst(L["{school} resistance"], { school = SCHOOL_NAME[b] or b })
+    end
+    local names = {
+        heal = L["Healing potions"], mana = L["Mana potions"], heal_mana = L["Health and mana"],
+        mp5 = L["Mana regeneration"], rage = L["Rage"], maxhp = L["Maximum health"], maxmana = L["Maximum mana"],
+        ap = L["Attack power"], sp = L["Spell damage"], healing = L["Healing power"], armor = L["Armor"],
+        absorb = L["Damage absorption"], other = L["Other"],
+    }
+    return names[kind] or kind
+end
+
+ns.TYPE_LABEL = {
+    potion = L["Potion"], elixir = L["Elixir"], flask = L["Flask"], scroll = L["Scroll"],
+}
+
+---------------------------------------------------------------------------
+-- Liste bauen
+---------------------------------------------------------------------------
+-- Ergebnis: { groups = { { kind, label, entries = {...}, best, value }, ... }, pending = n, total = n }
+function ns.BuildList()
+    local S = ns.S
+    local level = UnitLevel("player") or 1
+    local _, class = UnitClass("player")
+    local relevant = ns.RelevantKinds(class)
+    local byKind, pending, total = {}, 0, 0
+
+    for _, id in ipairs(Candidates()) do
+        local d = ns.ItemData(id)
+        if not d then
+            if ns.ItemPending(id) then pending = pending + 1 end
+        else
+            local eff = ns.Effect(id)
+            if eff and S.types[eff.type] ~= false then
+                local ok = true
+                if not S.showAll and relevant and not relevant[eff.kind] then ok = false end
+                if eff.kind == "other" and not S.showOther then ok = false end
+                if d.minLevel > level + (S.levelAhead or 0) then ok = false end
+                local price, src, age = ns.GetPrice(id)
+                if not price and not S.showNoPrice then ok = false end
+                if ok then
+                    total = total + 1
+                    local e = {
+                        id = id, name = d.name, link = d.link, icon = d.icon, quality = d.quality,
+                        minLevel = d.minLevel, usable = d.minLevel <= level,
+                        type = eff.type, kind = eff.kind, amount = eff.amount, show = eff.show, text = eff.text,
+                        price = price, src = src, age = age,
+                        owned = (GetItemCount and GetItemCount(id, true)) or 0,
+                    }
+                    if price and eff.amount and eff.amount > 0 then e.perPoint = price / eff.amount end
+                    byKind[eff.kind] = byKind[eff.kind] or {}
+                    table.insert(byKind[eff.kind], e)
+                end
+            end
+        end
+    end
+
+    local groups = {}
+    local share = (S.valueShare or 50) / 100
+    for _, kind in ipairs(ns.GROUP_ORDER) do
+        local entries = byKind[kind]
+        if entries and #entries > 0 then
+            -- beste Wirkung (benutzbar, mit Preis)
+            local best, maxAmount
+            for _, e in ipairs(entries) do
+                if e.usable and e.price and (not maxAmount or e.amount > maxAmount
+                    or (e.amount == maxAmount and e.price < best.price)) then
+                    best, maxAmount = e, e.amount
+                end
+            end
+            -- Preis-Tipp: geringster Preis je Punkt unter denen mit genug Wirkung
+            local value
+            if maxAmount and maxAmount > 0 then
+                for _, e in ipairs(entries) do
+                    if e.usable and e.perPoint and e.amount >= maxAmount * share
+                        and (not value or e.perPoint < value.perPoint) then
+                        value = e
+                    end
+                end
+            end
+            if best then best.isBest = true end
+            if value then value.isValue = true end
+
+            table.sort(entries, function(a, b)
+                if a.usable ~= b.usable then return a.usable end
+                if (a.price ~= nil) ~= (b.price ~= nil) then return a.price ~= nil end
+                if S.sortMode == "value" and a.perPoint and b.perPoint and a.perPoint ~= b.perPoint then
+                    return a.perPoint < b.perPoint
+                end
+                if a.amount ~= b.amount then return a.amount > b.amount end
+                if a.price and b.price and a.price ~= b.price then return a.price < b.price end
+                return a.name < b.name
+            end)
+            groups[#groups + 1] = { kind = kind, label = ns.GroupLabel(kind), entries = entries, best = best, value = value }
+        end
+    end
+    return { groups = groups, pending = pending, total = total }
+end
+
+---------------------------------------------------------------------------
+-- Neu zeichnen (gebuendelt)
+---------------------------------------------------------------------------
+local refreshQueued = false
+function ns.RequestRefresh()
+    if refreshQueued then return end
+    refreshQueued = true
+    C_Timer.After(0.3, function()
+        refreshQueued = false
+        if ns.Redraw then ns.Redraw() end
+        local api = ns.OFA()
+        if api and ns.infoBarRegistered and type(api.RefreshInfoBarElement) == "function" then
+            pcall(api.RefreshInfoBarElement, "potionpicker_bar")
+        end
+    end)
+end
+
+function ns.SettingsChanged()
+    ns.RequestRefresh()
+    local api = ns.OFA()
+    if api and ns.settingsRegistered and type(api.RefreshPanel) == "function" then
+        pcall(api.RefreshPanel, "potionpicker_settings")
+    end
+end
+
+---------------------------------------------------------------------------
+-- Diagnose: /potionpicker check <Gegenstand>
+---------------------------------------------------------------------------
+local function Check(arg)
+    local id = tonumber(arg) or tonumber((arg or ""):match("item:(%d+)"))
+    if not id then
+        local src = ns.PriceSources()
+        ns.Print("OneForAll API: " .. tostring(ns.OFA() and ns.OFA().version or L["not found"])
+            .. ", " .. L["Alchemy recipes"] .. ": " .. #OfaAlchemyItems())
+        ns.Print("Auctionator: " .. tostring(src.auctionator) .. ", TSM: " .. tostring(src.tsm)
+            .. ", " .. L["Scan"] .. ": " .. #ns.ScannedItems())
+        ns.Print(L["Usage: /potionpicker check <item link or ID>"])
+        return
+    end
+    ns.ClearEffectCache()
+    local info, why = ns.Analyze(id)
+    local price, src = ns.GetPrice(id)
+    if info then
+        ns.Print(string.format("%d: %s / %s = %s (%s) | %s", id, info.type, info.kind, tostring(info.amount),
+            info.show, info.text))
+    else
+        ns.Print(id .. ": " .. tostring(why))
+    end
+    ns.Print(L["Price"] .. ": " .. (price and ns.Money(price) or "-") .. " (" .. tostring(src) .. ")")
+end
+
+---------------------------------------------------------------------------
+-- Start und Ereignisse
+---------------------------------------------------------------------------
+local ev = CreateFrame("Frame")
+ev:RegisterEvent("ADDON_LOADED")
+ev:RegisterEvent("PLAYER_LOGIN")
+ev:RegisterEvent("PLAYER_LEVEL_UP")
+ev:RegisterEvent("BAG_UPDATE_DELAYED")
+ev:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+ev:SetScript("OnEvent", function(_, event, arg1)
+    if event == "ADDON_LOADED" and arg1 == ADDON then
+        InitDB()
+        if ns.RegisterWithOneForAll then ns.RegisterWithOneForAll() end
+    elseif event == "PLAYER_LOGIN" then
+        -- Gegenstandsdaten schon einmal anfordern, damit die Liste beim ersten Oeffnen fertig ist
+        for _, id in ipairs(Candidates()) do ns.ItemData(id) end
+    elseif event == "GET_ITEM_INFO_RECEIVED" or event == "BAG_UPDATE_DELAYED" or event == "PLAYER_LEVEL_UP" then
+        if ns.IsShown and ns.IsShown() then ns.RequestRefresh() end
+    end
+end)
+
+SLASH_POTIONPICKER1 = "/potionpicker"
+SLASH_POTIONPICKER2 = "/ppick"
+SlashCmdList.POTIONPICKER = function(msg)
+    local cmd, rest = (msg or ""):match("^%s*(%S*)%s*(.-)%s*$")
+    cmd = (cmd or ""):lower()
+    if cmd == "scan" then
+        ns.StartScan()
+    elseif cmd == "check" then
+        Check(rest)
+    elseif cmd == "all" then
+        ns.S.showAll = not ns.S.showAll
+        ns.Print(ns.S.showAll and L["Showing everything."] or L["Showing only what helps your class."])
+        ns.SettingsChanged()
+    elseif cmd == "help" then
+        ns.Print("/potionpicker – " .. L["open the list"])
+        ns.Print("/potionpicker scan – " .. L["scan the auction house (it must be open)"])
+        ns.Print("/potionpicker all – " .. L["show everything / only what helps your class"])
+        ns.Print("/potionpicker check <item> – " .. L["how Potion Picker reads an item"])
+    else
+        ns.Open()
+    end
+end

@@ -1,0 +1,401 @@
+-- Potion Picker – Tests ausserhalb des Spiels
+-- Aufruf im Addon-Ordner:  lua5.1 tests/run.lua
+-- Bildet die benoetigten WoW- und OneForAll-Schnittstellen nach, laedt alle Dateien wie die .toc
+-- und prueft das Lesen der Wirkungen (Deutsch und Englisch), die Liste und die Anmeldung bei OneForAll.
+
+local failures, passed = 0, 0
+local function eq(name, got, want)
+    if got == want then
+        passed = passed + 1
+    else
+        failures = failures + 1
+        print(("FAIL %s: got %s, want %s"):format(name, tostring(got), tostring(want)))
+    end
+end
+
+---------------------------------------------------------------------------
+-- WoW-Nachbau
+---------------------------------------------------------------------------
+local function Mock()
+    local o = { scripts = {}, shown = true, children = {}, events = {} }
+    return setmetatable(o, { __index = function(t, k)
+        local fns = {
+            CreateFontString = function() return Mock() end,
+            CreateTexture = function() return Mock() end,
+            SetScript = function(self, n, f) self.scripts[n] = f end,
+            HookScript = function(self, n, f) self.scripts[n] = f end,
+            GetScript = function(self, n) return self.scripts[n] end,
+            IsVisible = function(self) return self.shown end,
+            IsShown = function(self) return self.shown end,
+            Show = function(self) self.shown = true end,
+            Hide = function(self) self.shown = false end,
+            SetShown = function(self, v) self.shown = v end,
+            GetWidth = function() return 600 end,
+            GetChecked = function(self) return self.checked end,
+            SetChecked = function(self, v) self.checked = v end,
+            SetText = function(self, v) self.text = v end,
+            GetText = function(self) return self.text end,
+            RegisterEvent = function(self, e) self.events[e] = true end,
+        }
+        if fns[k] then return fns[k] end
+        -- Methoden (Grossbuchstabe) tun nichts, Felder (klein) gibt es nicht
+        if type(k) == "string" and k:match("^%u") then return function() end end
+        return nil
+    end })
+end
+
+local frames = {}
+function CreateFrame(kind, name, parent, template)
+    local f = Mock()
+    frames[#frames + 1] = f
+    if name then _G[name] = f end
+    return f
+end
+
+UIParent = Mock()
+GameTooltip = Mock()
+GameTooltip_Hide = function() end
+UISpecialFrames = {}
+tinsert = table.insert
+wipe = function(t) for k in pairs(t) do t[k] = nil end return t end
+time = os.time
+-- Zeitgeber sammeln und erst bei RunTimers() ausfuehren (wie im Spiel: nicht sofort)
+local timers = {}
+C_Timer = { After = function(_, f) timers[#timers + 1] = f end }
+function RunTimers(rounds)
+    for _ = 1, rounds or 20 do
+        if #timers == 0 then return end
+        local now = timers
+        timers = {}
+        for _, f in ipairs(now) do f() end
+    end
+end
+SlashCmdList = {}
+NUM_BAG_SLOTS = 4
+print_buffer = {}
+local realPrint = print
+print = function(...) print_buffer[#print_buffer + 1] = table.concat({ ... }, " ") end
+
+function UnitLevel() return 60 end
+function UnitClass() return "Krieger", "WARRIOR" end
+function GetRealmName() return "Testrealm" end
+function UnitFactionGroup() return "Alliance" end
+function GetLocale() return LOCALE_UNDER_TEST end
+
+-- Gegenstaende: id -> { name, classID, subClassID, minLevel, tooltip = { lines } }
+ITEMS = {}
+C_Item = {
+    GetItemInfo = function(id)
+        local d = ITEMS[id]
+        if not d then return nil end
+        return d.name, "|Hitem:" .. id .. "|h[" .. d.name .. "]|h", 1, 1, d.minLevel or 1, "", "", 20, "", 134400, 0, d.classID or 0, d.subClassID or 1
+    end,
+    GetItemInfoInstant = function(id)
+        local d = ITEMS[id]
+        if not d then return nil end
+        return id, "", "", "", 134400, d.classID or 0, d.subClassID or 1
+    end,
+    GetItemCount = function(id) return id == 13446 and 3 or 0 end,
+    RequestLoadItemDataByID = function() end,
+}
+C_TooltipInfo = {
+    GetItemByID = function(id)
+        local d = ITEMS[id]
+        local lines = { { leftText = d.name } }
+        for _, t in ipairs(d.tooltip or {}) do lines[#lines + 1] = { leftText = t } end
+        return { lines = lines }
+    end,
+}
+C_Container = { GetContainerNumSlots = function() return 0 end, GetContainerItemID = function() end }
+
+-- Auctionator-Nachbau: feste Preise
+AUCTIONATOR_PRICES = {}
+Auctionator = { API = { v1 = { GetAuctionPriceByItemID = function(caller, id) return AUCTIONATOR_PRICES[id] end } } }
+
+---------------------------------------------------------------------------
+-- OneForAll-Nachbau nach docs/OneForAll_API.md (prueft die Felder wie beschrieben)
+---------------------------------------------------------------------------
+local registered, bar = {}, {}
+OneForAll_API = {
+    version = 1,
+    RegisterPanel = function(p)
+        if type(p.addon) ~= "string" then return false, "addon" end
+        if type(p.key) ~= "string" or not p.key:match("^[%w_]+$") or #p.key > 40 then return false, "key" end
+        if type(p.label) ~= "string" or #p.label < 1 or #p.label > 40 then return false, "label" end
+        if p.desc and #p.desc > 120 then return false, "desc too long" end
+        if not p.create and not p.settings then return false, "create or settings" end
+        if p.settings then
+            if #p.settings > 200 then return false, "too many rows" end
+            for i, r in ipairs(p.settings) do
+                local t = r.type
+                if t == "text" and #r.text > 600 then return false, "settings[" .. i .. "]: text too long" end
+                if t ~= "heading" and t ~= "text" and t ~= "custom" then
+                    if type(r.label) ~= "string" or #r.label > 60 then return false, "settings[" .. i .. "]: label" end
+                    if r.desc and #r.desc > 120 then return false, "settings[" .. i .. "]: desc" end
+                    if r.tooltip and #r.tooltip > 400 then return false, "settings[" .. i .. "]: tooltip" end
+                    if t ~= "button" and (type(r.get) ~= "function" or type(r.set) ~= "function") then
+                        return false, "settings[" .. i .. "]: get/set"
+                    end
+                    if t == "button" and type(r.onClick) ~= "function" then return false, "settings[" .. i .. "]: onClick" end
+                    if t == "dropdown" and (#r.values < 1 or #r.values > 40) then return false, "settings[" .. i .. "]: values" end
+                end
+            end
+        end
+        registered[p.key] = p
+        return true
+    end,
+    RegisterInfoBarElement = function(e)
+        if not e.key:match("^[%w_]+$") then return false, "key" end
+        bar[e.key] = e
+        return true
+    end,
+    RefreshPanel = function() end,
+    RefreshInfoBarElement = function() end,
+    OpenPanel = function(key) return registered[key] ~= nil end,
+    GetRecipes = function(prof)
+        if prof ~= "Alchemy" then return nil end
+        return {
+            { profession = "Alchemy", itemID = 247755, name = "Elixir of Minor Force", category = "Elixirs" },
+            { profession = "Alchemy", itemID = 999001, name = "Transmute", category = "Transmutes" },
+        }
+    end,
+}
+
+---------------------------------------------------------------------------
+-- Addon laden
+---------------------------------------------------------------------------
+local function LoadAddon()
+    local ns = {}
+    local toc = io.open("PotionPicker.toc"):read("*a")
+    for file in toc:gmatch("\n([%w_]+%.lua)") do
+        local chunk = assert(loadfile(file))
+        chunk("PotionPicker", ns)
+    end
+    return ns
+end
+
+local function Fire(event, ...)
+    for _, f in ipairs(frames) do
+        if rawget(f, "events") and f.events[event] and f.scripts.OnEvent then f.scripts.OnEvent(f, event, ...) end
+    end
+end
+
+---------------------------------------------------------------------------
+-- 1. Wirkungen lesen (Englisch)
+---------------------------------------------------------------------------
+LOCALE_UNDER_TEST = "enUS"
+SPELL_STAT1_NAME, SPELL_STAT2_NAME, SPELL_STAT3_NAME, SPELL_STAT4_NAME, SPELL_STAT5_NAME =
+    "Strength", "Agility", "Stamina", "Intellect", "Spirit"
+ITEM_SPELL_TRIGGER_ONUSE = "Use:"
+ARMOR = "Armor"
+local ns = LoadAddon()
+
+local en = {
+    { "Restores 1050 to 1750 health.", "heal", 1400, "1050-1750" },
+    { "Restores 1350 to 2250 mana.", "mana", 1800 },
+    { "Restores 1440 to 1760 mana and health.", "heal_mana", 1600 },
+    { "Regenerate 12 mana per 5 sec. for 1 hour.", "mp5", 12 },
+    { "Increases Rage by 45 to 75.", "rage", 60 },
+    { "Increases the player's maximum health by 1200 for 2 hours.", "maxhp", 1200 },
+    { "Increases the player's maximum mana by 2000 for 2 hours.", "maxmana", 2000 },
+    { "Increases Agility by 25 and chance to get a critical hit by 2% for 1 hour.", "stat:agi", 25 },
+    { "Increases your Strength by 25 for 1 hour.", "stat:str", 25 },
+    { "Increases Agility by 17 for 30 min.", "stat:agi", 17 },
+    { "Increases Stamina by 8 for 30 min.", "stat:sta", 8 },
+    { "Increases attack power by 35 for 1 hour.", "ap", 35 },
+    { "Increases spell damage by up to 35 for 1 hour.", "sp", 35 },
+    { "Increases spell fire damage by up to 40 for 30 min.", "sp:fire", 40 },
+    { "Increases damage done by magical spells and effects by up to 150 for 2 hours.", "sp", 150 },
+    { "Increases healing done by spells and effects by up to 50 for 30 min.", "healing", 50 },
+    { "Increases armor by 450 for 1 hour.", "armor", 450 },
+    { "Increases Armor by 60 for 30 min.", "armor", 60 },
+    { "Absorbs 1950 to 3250 fire damage. Lasts 1 hour.", "absorb:fire", 2600 },
+    { "Increases resistance to all schools of magic by 25 for 2 hours.", "resist:all", 25 },
+    { "Increases Fire Resistance by 25 for 1 hour.", "resist:fire", 25 },
+    { "Allows the imbiber to breathe water for 1 hour.", "other", 0 },
+}
+for i, c in ipairs(en) do
+    local kind, amount, show = ns.ParseEffect(c[1])
+    eq("en" .. i .. " kind (" .. c[1] .. ")", kind, c[2])
+    eq("en" .. i .. " amount", amount, c[3])
+    if c[4] then eq("en" .. i .. " show", show, c[4]) end
+end
+
+---------------------------------------------------------------------------
+-- 2. Wirkungen lesen (Deutsch)
+---------------------------------------------------------------------------
+LOCALE_UNDER_TEST = "deDE"
+SPELL_STAT1_NAME, SPELL_STAT2_NAME, SPELL_STAT3_NAME, SPELL_STAT4_NAME, SPELL_STAT5_NAME =
+    "Stärke", "Beweglichkeit", "Ausdauer", "Intelligenz", "Willenskraft"
+ITEM_SPELL_TRIGGER_ONUSE = "Benutzen:"
+ARMOR = "Rüstung"
+STRING_SCHOOL_FIRE = "Feuer"
+local nsDE = LoadAddon()
+local de = {
+    { "Stellt 1050 bis 1750 Punkt(e) Gesundheit wieder her.", "heal", 1400 },
+    { "Stellt 1.350 bis 2.250 Punkt(e) Mana wieder her.", "mana", 1800 },
+    { "Stellt 1440 bis 1760 Punkt(e) Mana und Gesundheit wieder her.", "heal_mana", 1600 },
+    { "Stellt 1 Std. lang alle 5 Sek. 12 Mana wieder her.", "mp5", 12 },
+    { "Erhöht Wut um 45 bis 75.", "rage", 60 },
+    { "Erhöht die maximale Gesundheit des Spielers 2 Std. lang um 1200.", "maxhp", 1200 },
+    { "Erhöht Beweglichkeit 1 Std. lang um 25 und die kritische Trefferchance um 2%.", "stat:agi", 25 },
+    { "Erhöht Stärke um 25 für 1 Std.", "stat:str", 25 },
+    { "Erhöht Intelligenz um 18 für 1 Std.", "stat:int", 18 },
+    { "Erhöht Angriffskraft um 35 für 1 Std.", "ap", 35 },
+    { "Erhöht den Feuerzauberschaden um bis zu 40 für 30 Min.", "sp:fire", 40 },
+    { "Erhöht durch Zauber und magische Effekte verursachten Schaden um bis zu 150 für 2 Std.", "sp", 150 },
+    { "Erhöht Rüstung um 60 für 30 Min.", "armor", 60 },
+    { "Absorbiert 1950 bis 3250 Feuerschaden. Hält 1 Std. lang an.", "absorb:fire", 2600 },
+    { "Erhöht Feuerwiderstand um 25 für 1 Std.", "resist:fire", 25 },
+    { "Ermöglicht es dem Trinkenden, 1 Std. lang unter Wasser zu atmen.", "other", 0 },
+}
+for i, c in ipairs(de) do
+    local kind, amount = nsDE.ParseEffect(c[1])
+    eq("de" .. i .. " kind (" .. c[1] .. ")", kind, c[2])
+    eq("de" .. i .. " amount", amount, c[3])
+end
+eq("de label", nsDE.GroupLabel("absorb:fire"), "Feuerschutz")
+eq("de type", nsDE.TYPE_LABEL.scroll, "Rolle")
+
+---------------------------------------------------------------------------
+-- 3. Ganzer Ablauf: Laden, OneForAll-Anmeldung, Liste (Krieger, Level 60, Englisch)
+---------------------------------------------------------------------------
+LOCALE_UNDER_TEST = "enUS"
+SPELL_STAT1_NAME, SPELL_STAT2_NAME, SPELL_STAT3_NAME, SPELL_STAT4_NAME, SPELL_STAT5_NAME =
+    "Strength", "Agility", "Stamina", "Intellect", "Spirit"
+ITEM_SPELL_TRIGGER_ONUSE = "Use:"
+ARMOR = "Armor"
+STRING_SCHOOL_FIRE = nil
+frames = {}
+registered, bar = {}, {}
+PotionPickerDB = nil
+
+ITEMS = {
+    [13446] = { name = "Major Healing Potion", subClassID = 1, minLevel = 45, tooltip = { "Use: Restores 1050 to 1750 health." } },
+    [3928]  = { name = "Superior Healing Potion", subClassID = 1, minLevel = 35, tooltip = { "Use: Restores 700 to 900 health." } },
+    [1710]  = { name = "Greater Healing Potion", subClassID = 1, minLevel = 21, tooltip = { "Use: Restores 455 to 585 health." } },
+    [118]   = { name = "Minor Healing Potion", subClassID = 1, minLevel = 1, tooltip = { "Use: Restores 70 to 90 health." } },
+    [13444] = { name = "Major Mana Potion", subClassID = 1, minLevel = 49, tooltip = { "Use: Restores 1350 to 2250 mana." } },
+    [10309] = { name = "Scroll of Agility IV", subClassID = 0, minLevel = 50, tooltip = { "Use: Increases Agility by 17 for 30 min." } },
+    [3012]  = { name = "Scroll of Agility", subClassID = 0, minLevel = 10, tooltip = { "Use: Increases Agility by 5 for 30 min." } },
+    [10308] = { name = "Scroll of Intellect IV", subClassID = 0, minLevel = 50, tooltip = { "Use: Increases Intellect by 16 for 30 min." } },
+    [13452] = { name = "Elixir of the Mongoose", subClassID = 2, minLevel = 46, tooltip = { "Use: Increases Agility by 25 and chance to get a critical hit by 2% for 1 hour." } },
+    [247755] = { name = "Elixir of Minor Force", subClassID = 2, minLevel = 1, tooltip = { "Use: Increases Strength by 4 for 1 hour." } },
+    [999001] = { name = "Arcanite Bar", classID = 7, subClassID = 7, tooltip = {} },
+    [13510] = { name = "Flask of the Titans", subClassID = 3, minLevel = 50, tooltip = { "Use: Increases the player's maximum health by 1200 for 2 hours." } },
+    [2459]  = { name = "Swiftness Potion", subClassID = 1, minLevel = 1, tooltip = { "Use: Increases run speed by 50% for 15 sec." } },
+}
+AUCTIONATOR_PRICES = {
+    [13446] = 25000, [3928] = 6000, [1710] = 1500, [118] = 20,
+    [13444] = 40000, [10309] = 8000, [3012] = 100, [10308] = 3000, [13452] = 90000,
+    [247755] = 500, [13510] = 500000, [2459] = 900,
+}
+
+ns = LoadAddon()
+Fire("ADDON_LOADED", "PotionPicker")
+eq("panel registered", ns.panelRegistered, true)
+eq("settings registered", ns.settingsRegistered, true)
+eq("infobar registered", ns.infoBarRegistered, true)
+eq("main panel label", registered.potionpicker_main and registered.potionpicker_main.label, "Potions & scrolls")
+
+-- Einstellungsseite: jede Zeile lesen und schreiben
+for i, r in ipairs(registered.potionpicker_settings.settings) do
+    if r.get then
+        local v = r.get()
+        r.set(v)
+        eq("settings row " .. i .. " roundtrip", r.get(), v)
+    end
+    if r.enabled then r.enabled() end
+end
+
+local data = ns.BuildList()
+local byKind = {}
+for _, g in ipairs(data.groups) do byKind[g.kind] = g end
+eq("no mana for warrior", byKind.mana, nil)
+eq("no intellect for warrior", byKind["stat:int"], nil)
+eq("heal group", byKind.heal ~= nil, true)
+eq("best heal", byKind.heal.best.name, "Major Healing Potion")
+-- 50 %-Grenze: Major 1400 -> mind. 700; Superior 800 (7.5c/pt) vs Major (17.9c/pt) -> Superior
+eq("value heal", byKind.heal.value.name, "Superior Healing Potion")
+eq("best agi", byKind["stat:agi"].best.name, "Elixir of the Mongoose")
+eq("value agi", byKind["stat:agi"].value.name, "Scroll of Agility IV")
+eq("scroll type", byKind["stat:agi"].entries[2].type, "scroll")
+eq("OFA recipe item found", byKind["stat:str"] and byKind["stat:str"].best.name, "Elixir of Minor Force")
+eq("flask as maxhp", byKind.maxhp and byKind.maxhp.best.name, "Flask of the Titans")
+eq("other group", byKind.other and byKind.other.entries[1].name, "Swiftness Potion")
+eq("owned count", byKind.heal.best.owned, 3)
+eq("strongest first", byKind.heal.entries[1].name, "Major Healing Potion")
+
+ns.S.sortMode = "value"
+data = ns.BuildList()
+for _, g in ipairs(data.groups) do byKind[g.kind] = g end
+eq("value sort first", byKind.heal.entries[1].name, "Minor Healing Potion")
+
+ns.S.showAll = true
+data = ns.BuildList()
+byKind = {}
+for _, g in ipairs(data.groups) do byKind[g.kind] = g end
+eq("show all: mana", byKind.mana ~= nil, true)
+
+-- Ohne Preis wird ausgeblendet
+AUCTIONATOR_PRICES[13444] = nil
+data = ns.BuildList()
+byKind = {}
+for _, g in ipairs(data.groups) do byKind[g.kind] = g end
+eq("no price hidden", byKind.mana, nil)
+
+-- Niedriges Level: Major Healing ist nicht benutzbar -> erscheint nicht (levelAhead 0)
+UnitLevel = function() return 30 end
+data = ns.BuildList()
+byKind = {}
+for _, g in ipairs(data.groups) do byKind[g.kind] = g end
+eq("level 30 best heal", byKind.heal.best.name, "Greater Healing Potion")
+ns.S.levelAhead = 10
+data = ns.BuildList()
+byKind = {}
+for _, g in ipairs(data.groups) do byKind[g.kind] = g end
+eq("level ahead shows superior", byKind.heal.entries[#byKind.heal.entries].name ~= nil, true)
+local superiorShown
+for _, e in ipairs(byKind.heal.entries) do if e.name == "Superior Healing Potion" then superiorShown = not e.usable end end
+eq("superior shown but not usable", superiorShown, true)
+
+-- Plugin-Seite bauen und zeichnen (darf nicht abstuerzen)
+local panel = Mock()
+registered.potionpicker_main.create(panel)
+RunTimers(30)
+ns.Redraw()
+eq("view drawn", ns.IsShown(), true)
+
+-- Eigener Scan ueber die moderne AH-Schnittstelle
+local browse = {
+    { itemKey = { itemID = 13446 }, minPrice = 21000 },
+    { itemKey = { itemID = 999001 }, minPrice = 50000 }, -- kein Verbrauchsgut, wird ignoriert
+}
+C_AuctionHouse = {
+    SendBrowseQuery = function() Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED") end,
+    GetBrowseResults = function() return browse end,
+    HasFullBrowseResults = function() return true end,
+}
+Fire("AUCTION_HOUSE_SHOW")
+eq("can scan", ns.CanScan(), true)
+ns.StartScan()
+RunTimers()
+eq("scan done", ns.scanState.running, false)
+eq("scan stored", ns.ScanDB().items[13446] and ns.ScanDB().items[13446].p, 21000)
+eq("scan ignores non consumable", ns.ScanDB().items[999001], nil)
+local p, src = ns.GetPrice(13446)
+eq("fresh scan wins", src, "scan")
+eq("scan price", p, 21000)
+ns.S.priceSource = "auctionator"
+p, src = ns.GetPrice(13446)
+eq("forced auctionator", src, "auctionator")
+
+-- Slash-Befehle
+SlashCmdList.POTIONPICKER("check 13446")
+SlashCmdList.POTIONPICKER("check")
+SlashCmdList.POTIONPICKER("")
+
+print = realPrint
+if os.getenv("VERBOSE") then for _, l in ipairs(print_buffer) do print(l) end end
+print(("%d passed, %d failed"):format(passed, failures))
+os.exit(failures == 0 and 0 or 1)

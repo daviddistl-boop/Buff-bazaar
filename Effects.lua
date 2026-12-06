@@ -1,0 +1,332 @@
+-- Potion Picker – Wirkung eines Gegenstands
+-- Liest den "Benutzen:"-Text aus dem Tooltip und macht daraus eine Wirkung mit Staerke:
+--   { kind = "stat:agi", amount = 25, show = "+25", text = "Erhöht Beweglichkeit um 25 für 1 Std." }
+-- So funktionieren auch Gegenstaende, die es nur in WoW Forever gibt, ohne dass wir IDs pflegen muessen.
+-- Erkannt wird Deutsch und Englisch; Werte- und Schulnamen kommen zusaetzlich aus dem Client.
+
+local ADDON, ns = ...
+
+---------------------------------------------------------------------------
+-- Gegenstandsdaten
+---------------------------------------------------------------------------
+local GetItemInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+local RequestLoad = C_Item and C_Item.RequestLoadItemDataByID
+
+-- Wie oft der Client nach einem Gegenstand gefragt wurde, ohne ihn zu liefern. IDs, die es im Spiel
+-- (z. B. in WoW Forever) nicht gibt, kommen nie: nach einigen Versuchen gelten sie als nicht vorhanden.
+local asked = {}
+local MAX_ASK = 5
+
+-- { name, link, quality, minLevel, icon, classID, subClassID } oder nil, solange der Client sie noch laedt
+function ns.ItemData(itemID)
+    local name, link, quality, _, minLevel, _, _, _, _, icon, _, classID, subClassID = GetItemInfo(itemID)
+    if not name then
+        asked[itemID] = (asked[itemID] or 0) + 1
+        if RequestLoad and asked[itemID] <= MAX_ASK then pcall(RequestLoad, itemID) end
+        return nil
+    end
+    return {
+        name = name, link = link, quality = quality or 1, minLevel = minLevel or 0, icon = icon,
+        classID = classID, subClassID = subClassID,
+    }
+end
+
+-- true, solange es sich lohnt, auf die Daten zu warten
+function ns.ItemPending(itemID)
+    return (asked[itemID] or 0) <= MAX_ASK
+end
+
+---------------------------------------------------------------------------
+-- Art: Trank, Elixier, Flaeschchen oder Rolle
+---------------------------------------------------------------------------
+local CONSUMABLE = 0
+local TYPE_BY_SUB = { [1] = "potion", [2] = "elixir", [3] = "flask", [4] = "scroll" }
+local NO_TYPE_SUB = { [5] = true, [7] = true } -- Essen & Trinken, Verbaende
+local NAME_WORDS = {
+    { "scroll", "scroll" }, { "rolle", "scroll" },
+    { "flask", "flask" }, { "fläschchen", "flask" },
+    { "elixir", "elixir" }, { "elixier", "elixir" },
+    { "potion", "potion" }, { "trank", "potion" },
+}
+
+function ns.ItemType(d)
+    if not d or d.classID ~= CONSUMABLE or NO_TYPE_SUB[d.subClassID] then return nil end
+    local low = (d.name or ""):lower()
+    -- Name zuerst: "Rolle der Beweglichkeit" steht je nach Client unter "Verbrauchbar" oder "Rolle"
+    for _, w in ipairs(NAME_WORDS) do
+        if low:find(w[1], 1, true) then return w[2] end
+    end
+    return TYPE_BY_SUB[d.subClassID]
+end
+
+---------------------------------------------------------------------------
+-- Tooltip lesen (in Tests ersetzbar)
+---------------------------------------------------------------------------
+function ns.TooltipLines(itemID)
+    local out = {}
+    if not (C_TooltipInfo and C_TooltipInfo.GetItemByID) then return out end
+    local ok, data = pcall(C_TooltipInfo.GetItemByID, itemID)
+    if ok and data and data.lines then
+        for _, line in ipairs(data.lines) do
+            if line.leftText then out[#out + 1] = line.leftText end
+        end
+    end
+    return out
+end
+
+local function Plain(t)
+    -- Farbcodes entfernen: klassisch |cffRRGGBB und modern |cnIQ1: / |cnNAME:
+    return (t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn[^:]*:", ""):gsub("|r", "")
+end
+
+---------------------------------------------------------------------------
+-- Woerter
+---------------------------------------------------------------------------
+local function W(clientName, ...)
+    local list = { ... }
+    if type(clientName) == "string" and clientName ~= "" then table.insert(list, 1, clientName:lower()) end
+    return list
+end
+
+local STATS = {
+    { key = "str", words = W(SPELL_STAT1_NAME, "strength", "stärke") },
+    { key = "agi", words = W(SPELL_STAT2_NAME, "agility", "beweglichkeit") },
+    { key = "sta", words = W(SPELL_STAT3_NAME, "stamina", "ausdauer") },
+    { key = "int", words = W(SPELL_STAT4_NAME, "intellect", "intelligenz") },
+    { key = "spi", words = W(SPELL_STAT5_NAME, "spirit", "willenskraft") },
+}
+
+local SCHOOLS = {
+    { key = "fire",   words = W(STRING_SCHOOL_FIRE, "fire", "feuer") },
+    { key = "frost",  words = W(STRING_SCHOOL_FROST, "frost") },
+    { key = "nature", words = W(STRING_SCHOOL_NATURE, "nature", "natur") },
+    { key = "shadow", words = W(STRING_SCHOOL_SHADOW, "shadow", "schatten") },
+    { key = "arcane", words = W(STRING_SCHOOL_ARCANE, "arcane", "arkan") },
+    { key = "holy",   words = W(STRING_SCHOOL_HOLY, "holy", "heilig") },
+}
+
+local WORDS = {
+    maxhp    = { "maximum health", "max health", "maximale gesundheit", "maximalen gesundheit", "gesundheitsmaximum" },
+    maxmana  = { "maximum mana", "max mana", "maximales mana", "maximale mana", "maximalen mana", "manamaximum" },
+    absorb   = { "absorb" },
+    health   = { "health", "gesundheit", "lebenspunkte" },
+    mana     = { "mana" },
+    every5   = { "every 5", "per 5", "alle 5", "pro 5", "je 5" },
+    resist   = { "resistance", "widerstand" },
+    healing  = { "healing", "heilung", "heilzauber" },
+    spellpow = { "spell power", "zaubermacht" },
+    spell    = { "spell", "zauber", "magic", "magisch" },
+    damage   = { "damage", "schaden" },
+    ap       = W(ITEM_MOD_ATTACK_POWER_SHORT, "attack power", "angriffskraft"),
+    armor    = W(ARMOR, "armor", "armour", "rüstung"),
+    allstats = { "all stats", "all attributes", "alle werte", "allen werten", "alle attribute", "allen attributen" },
+    all      = { "%f[%a]all%f[%A]", "%f[%a]alle[nr]?%f[%A]" },
+    rage     = { "%f[%a]rage%f[%A]", "%f[%a]wut%f[%A]" },
+}
+local PATTERN = { all = true, rage = true } -- Eintraege mit Lua-Mustern statt einfachem Text
+
+-- erste Fundstelle eines der Woerter (Position oder nil)
+local function Find(low, key)
+    local best
+    local list = WORDS[key]
+    for _, w in ipairs(list) do
+        local pos = low:find(w, 1, not PATTERN[key])
+        if pos and (not best or pos < best) then best = pos end
+    end
+    return best
+end
+
+local function FindIn(low, words)
+    local best
+    for _, w in ipairs(words) do
+        local pos = low:find(w, 1, true)
+        if pos and (not best or pos < best) then best = pos end
+    end
+    return best
+end
+
+local function School(low)
+    local best, bestPos
+    for _, s in ipairs(SCHOOLS) do
+        local pos = FindIn(low, s.words)
+        if pos and (not bestPos or pos < bestPos) then best, bestPos = s.key, pos end
+    end
+    return best
+end
+
+---------------------------------------------------------------------------
+-- Zahlen
+---------------------------------------------------------------------------
+-- "455 to 585" / "455 bis 585" / "455-585" -> 455, 585
+local function Range(text)
+    for _, pat in ipairs({ "(%d+)%s+to%s+(%d+)", "(%d+)%s+bis%s+(%d+)", "(%d+)%s*%-%s*(%d+)" }) do
+        local a, b = text:match(pat)
+        if a then return tonumber(a), tonumber(b) end
+    end
+end
+
+-- Zahl direkt vor dem Wort ("gain 12 Stamina"), sonst "bis zu 40" / "up to 40", sonst die naechste danach
+local function AmountNear(text, pos)
+    pos = pos or 1
+    local before = text:sub(1, pos - 1):match("(%d+)%s*$")
+    if before then return tonumber(before) end
+    local upTo = text:match("up to (%d+)", pos) or text:match("bis zu (%d+)", pos)
+    if upTo then return tonumber(upTo) end
+    -- "Erhöht Beweglichkeit 1 Std. lang um 25": die Zahl nach "um" / "by" ist der Wert, nicht die Dauer
+    local by = text:match("%f[%a]by%s+(%d+)", pos) or text:match("%f[%a]um%s+(%d+)", pos)
+    if by then return tonumber(by) end
+    local after = text:match("(%d+)", pos)
+    if after then return tonumber(after) end
+    local any = text:match("(%d+)")
+    return any and tonumber(any) or 0
+end
+
+local function RangeOrNear(text, pos)
+    local a, b = Range(text)
+    if a then return (a + b) / 2, a .. "-" .. b end
+    local n = AmountNear(text, pos)
+    return n, tostring(n)
+end
+
+---------------------------------------------------------------------------
+-- Wirkung aus dem Text
+---------------------------------------------------------------------------
+-- kind, amount, show
+function ns.ParseEffect(text)
+    -- Tausenderpunkte ("1.950") entfernen, Prozentwerte ("2.5%") bleiben
+    text = text:gsub("(%d)[%.,](%d%d%d)%f[%D]", "%1%2")
+    local low = text:lower()
+
+    local pos = Find(low, "maxhp")
+    if pos then local n = AmountNear(low, pos) return "maxhp", n, "+" .. n end
+    pos = Find(low, "maxmana")
+    if pos then local n = AmountNear(low, pos) return "maxmana", n, "+" .. n end
+
+    if Find(low, "absorb") then
+        local school = School(low)
+        local n, show = RangeOrNear(low, Find(low, "absorb"))
+        return school and ("absorb:" .. school) or "absorb", n, show
+    end
+
+    local hp, mana = Find(low, "health"), Find(low, "mana")
+    if mana and Find(low, "every5") then
+        local n = AmountNear(low, mana)
+        return "mp5", n, n .. "/5s"
+    end
+    if hp and mana then
+        local n, show = RangeOrNear(low, math.min(hp, mana))
+        return "heal_mana", n, show
+    end
+    if hp and not Find(low, "healing") then
+        local n, show = RangeOrNear(low, hp)
+        return "heal", n, show
+    end
+    if mana then
+        local n, show = RangeOrNear(low, mana)
+        return "mana", n, show
+    end
+    pos = Find(low, "rage")
+    if pos then
+        local n, show = RangeOrNear(low, pos)
+        return "rage", n, show
+    end
+
+    pos = Find(low, "resist")
+    if pos then
+        local school = School(low) or (Find(low, "all") and "all")
+        local n = AmountNear(low, pos)
+        return school and ("resist:" .. school) or "resist:all", n, "+" .. n
+    end
+
+    pos = Find(low, "healing")
+    if pos and not Find(low, "damage") then
+        local n = AmountNear(low, pos)
+        return "healing", n, "+" .. n
+    end
+
+    pos = Find(low, "spellpow")
+    if not pos and Find(low, "spell") and Find(low, "damage") then pos = Find(low, "damage") end
+    if pos then
+        local school = School(low)
+        local n = AmountNear(low, pos)
+        return school and ("sp:" .. school) or "sp", n, "+" .. n
+    end
+
+    pos = Find(low, "ap")
+    if pos then local n = AmountNear(low, pos) return "ap", n, "+" .. n end
+
+    pos = Find(low, "allstats")
+    if pos then local n = AmountNear(low, pos) return "stat:all", n, "+" .. n end
+
+    local best, bestPos
+    for _, s in ipairs(STATS) do
+        local p = FindIn(low, s.words)
+        if p and (not bestPos or p < bestPos) then best, bestPos = s.key, p end
+    end
+    -- Ruestung nach den Werten pruefen: "Rüstung" steckt sonst in Saetzen wie "Ausdauer und Rüstung"
+    local armorPos = Find(low, "armor")
+    if armorPos and (not bestPos or armorPos < bestPos) then
+        local n = AmountNear(low, armorPos)
+        return "armor", n, "+" .. n
+    end
+    if best then
+        local n = AmountNear(low, bestPos)
+        return "stat:" .. best, n, "+" .. n
+    end
+
+    return "other", 0, ""
+end
+
+---------------------------------------------------------------------------
+-- Gesamtauswertung mit Zwischenspeicher
+---------------------------------------------------------------------------
+local USE_PREFIX = ITEM_SPELL_TRIGGER_ONUSE -- "Benutzen:" / "Use:"
+local USE_WORDS = { "use:", "benutzen:" }
+
+local function UseText(lines)
+    local text
+    for i, line in ipairs(lines) do
+        line = Plain(line)
+        local low = line:lower()
+        local isUse = (USE_PREFIX and line:find(USE_PREFIX, 1, true)) ~= nil
+        if not isUse then
+            for _, w in ipairs(USE_WORDS) do if low:find(w, 1, true) then isUse = true end end
+        end
+        if i > 1 and isUse then text = (text and (text .. " ") or "") .. line end
+    end
+    if not text then return nil end
+    if USE_PREFIX then text = text:gsub(USE_PREFIX:gsub("%p", "%%%0") .. "%s*", "") end
+    text = text:gsub("^%s*[Uu]se:%s*", ""):gsub("^%s*[Bb]enutzen:%s*", "")
+    return text
+end
+
+local cache = {}
+
+-- Auswertung mit Grund: info oder nil, Grund
+function ns.Analyze(itemID)
+    local d = ns.ItemData(itemID)
+    if not d then return nil, "loading" end
+    local itype = ns.ItemType(d)
+    if not itype then return nil, "notype" end
+    local lines = ns.TooltipLines(itemID)
+    if #lines <= 1 then return nil, "notooltip" end
+    local text = UseText(lines)
+    if not text then return nil, "nouse" end
+    local kind, amount, show = ns.ParseEffect(text)
+    return { type = itype, kind = kind, amount = amount or 0, show = show or "", text = text }, "ok"
+end
+
+function ns.Effect(itemID)
+    local c = cache[itemID]
+    if c ~= nil then return c or nil end
+    local info, why = ns.Analyze(itemID)
+    if info then
+        cache[itemID] = info
+    elseif why == "notype" or why == "nouse" then
+        cache[itemID] = false -- endgueltig kein Trank / keine Rolle
+    end
+    -- "loading" / "notooltip": spaeter noch einmal versuchen
+    return info
+end
+
+function ns.ClearEffectCache() wipe(cache) end
