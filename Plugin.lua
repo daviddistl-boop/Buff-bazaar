@@ -42,6 +42,7 @@ local function SettingsRows()
             type = "button", label = L["Forget all targets of this character"], text = L["Forget"],
             onClick = function() ns.ClearTargets() end,
         },
+        toggle(L["Strongest only"], L["Per group only the strongest items you can use – no level 5 scrolls at level 30. Items you own stay visible."], "strongestOnly"),
         toggle(L["Hide groups that are stocked up"], L["A group with a target amount disappears once you have enough – and comes back when something is missing."], "hideStocked"),
         toggle(L["Show items without a price"], L["Items nobody sells right now (or not scanned yet)."], "showNoPrice"),
         toggle(L["Show \"Other\""], L["Water breathing, free action, swiftness …"], "showOther"),

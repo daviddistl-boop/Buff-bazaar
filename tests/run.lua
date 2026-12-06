@@ -403,6 +403,14 @@ for i, r in ipairs(registered.buffbazaar_settings.settings) do
     if r.enabled then r.enabled() end
 end
 
+-- "Nur stärkste": je Gruppe bleibt nur das Staerkste (hier: Major Healing Potion)
+local strong = {}
+for _, g in ipairs(ns.BuildList().groups) do strong[g.kind] = g end
+eq("strongest only: heal entries", #strong.heal.entries, 1)
+eq("strongest only: heal kept", strong.heal.entries[1].name, "Major Healing Potion")
+eq("strongest only: best still marked", strong.heal.best and strong.heal.best.name, "Major Healing Potion")
+ns.S.strongestOnly = false
+
 local data = ns.BuildList()
 local byKind = {}
 for _, g in ipairs(data.groups) do byKind[g.kind] = g end

@@ -227,4 +227,6 @@ if LOCALE == "deDE" then
     L["Only the Buy button buys now."] = "Jetzt kauft nur der Knopf „Kaufen“."
     L["({n} in the mail)"] = "({n} in der Post)"
     L["{n} bought, still in the mail – already counted."] = "{n} gekauft, liegen noch in der Post – zählen schon mit."
+    L["Strongest only"] = "Nur stärkste"
+    L["Per group only the strongest items you can use – no level 5 scrolls at level 30. Items you own stay visible."] = "Je Gruppe nur die stärksten Gegenstände, die du benutzen kannst – keine Level-5-Rollen mit Level 30. Was du schon hast, bleibt sichtbar."
 end

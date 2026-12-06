@@ -21,6 +21,7 @@ local DEFAULTS = {
     showOther     = true,    -- Gruppe "Sonstiges" (Wasseratmung, Freiheit ...)
     valueShare    = 50,      -- Preis-Tipp nur unter Gegenstaenden mit mind. X % der besten Wirkung
     restockOnly   = false,   -- nur Gruppen zeigen, bei denen zur Ziel-Menge noch etwas fehlt
+    strongestOnly = true,    -- je Gruppe nur die staerksten benutzbaren Gegenstaende (keine Level-5-Rollen mit Level 30)
     hideStocked   = true,    -- Gruppen ausblenden, deren Ziel-Menge erreicht ist (bis wieder etwas fehlt)
     ahTab         = true,    -- eigener Reiter "Buff Bazaar" im Auktionshaus
     quickBuy      = false,   -- AH-Reiter: Klick auf Zeile prueft den Preis, zweiter Klick kauft
@@ -294,6 +295,21 @@ function ns.BuildList()
     local share = (S.valueShare or 50) / 100
     for _, kind in ipairs(ns.OrderedKinds()) do
         local entries = byKind[kind]
+        if entries and #entries > 0 and S.strongestOnly then
+            -- nur die staerksten: schwaechere benutzbare fallen weg; was du hast (oder in der Post) und
+            -- was erst in ein paar Leveln geht, bleibt stehen
+            local top
+            for _, e in ipairs(entries) do
+                if e.usable and not e.noUse and (e.price or e.owned > 0) and (not top or e.amount > top) then top = e.amount end
+            end
+            if top then
+                local kept = {}
+                for _, e in ipairs(entries) do
+                    if not e.usable or e.amount >= top or e.owned > 0 or e.incoming > 0 then kept[#kept + 1] = e end
+                end
+                entries = kept
+            end
+        end
         if entries and #entries > 0 then
             -- beste Wirkung (benutzbar, mit Preis)
             local best, maxAmount

@@ -395,6 +395,9 @@ function ns.BuildView(parent, opts)
     v.restock = Check(parent, L["Only restock"], function() return ns.S.restockOnly end, function(x) ns.S.restockOnly = x end,
         L["Only groups where you have less than you want. Right-click a group to set how many you want."])
     v.restock:SetPoint("RIGHT", v.all, "LEFT", -96, 0)
+    v.strong = Check(parent, L["Strongest only"], function() return ns.S.strongestOnly end, function(x) ns.S.strongestOnly = x end,
+        L["Per group only the strongest items you can use – no level 5 scrolls at level 30. Items you own stay visible."])
+    v.strong:SetPoint("RIGHT", v.restock, "LEFT", -96, 0)
 
     -- Spaltenkoepfe
     local head = CreateFrame("Frame", nil, parent)
@@ -454,6 +457,7 @@ function ns.DrawView(v)
     v.sort:SetText(ns.S.sortMode == "value" and L["Sort: value"] or L["Sort: strongest"])
     v.all:Sync()
     v.restock:Sync()
+    v.strong:Sync()
     if ns.scanState.running then
         v.scan:SetText(ns.Subst(L["Stop ({n})"], { n = ns.scanState.found }))
         v.scan:Enable()
