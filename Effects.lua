@@ -1,4 +1,4 @@
--- Potion Picker – Wirkung eines Gegenstands
+-- Buff Bazaar – Wirkung eines Gegenstands
 -- Liest den "Benutzen:"-Text aus dem Tooltip und macht daraus eine Wirkung mit Staerke:
 --   { kind = "stat:agi", amount = 25, show = "+25", text = "Erhöht Beweglichkeit um 25 für 1 Std." }
 -- So funktionieren auch Gegenstaende, die es nur in WoW Forever gibt, ohne dass wir IDs pflegen muessen.

@@ -1,4 +1,4 @@
-"""Baut dist/PotionPicker-<Version>.zip zum Testen oder fuer den manuellen Upload auf CurseForge.
+"""Baut dist/BuffBazaar-<Version>.zip zum Testen oder fuer den manuellen Upload auf CurseForge.
 
 Aufruf (im Addon-Ordner):  python tools/build_zip.py
 Nimmt nur, was ins Spiel gehoert (gleiche Ausnahmen wie .pkgmeta).
@@ -8,10 +8,10 @@ import re
 import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-NAME = "PotionPicker"
+NAME = "BuffBazaar"
 
 SKIP_DIRS = {".git", ".github", "assets", "tools", "tests", "docs", "dist"}
-SKIP_FILES = {".gitignore", ".pkgmeta", "RELEASE.md"}
+SKIP_FILES = {".gitignore", ".pkgmeta", "RELEASE.md", "CURSEFORGE.md"}
 
 
 def main():

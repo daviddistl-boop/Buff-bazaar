@@ -1,4 +1,4 @@
--- Potion Picker – was schon angebracht ist
+-- Buff Bazaar – was schon angebracht ist
 -- Liest die angelegte Ausruestung:
 --   * Brust, Beine, Haende, Fuesse: frei, Ruestungsset (mit Wert) oder andere Verzauberung
 --     (ein Ruestungsset wuerde eine Verzauberung ersetzen)

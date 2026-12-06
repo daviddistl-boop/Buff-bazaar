@@ -1,4 +1,4 @@
--- Potion Picker – Kern
+-- Buff Bazaar – Kern
 -- Sammelt die Kandidaten (OneForAll-Alchemie, Startliste, Taschen, AH-Scan), liest ihre Wirkung,
 -- holt die Preise und baut daraus die Liste: pro Wirkung die beste und die preiswerteste Wahl.
 
@@ -20,13 +20,13 @@ local DEFAULTS = {
     showNoPrice   = false,   -- auch Gegenstaende ohne Preis
     showOther     = true,    -- Gruppe "Sonstiges" (Wasseratmung, Freiheit ...)
     valueShare    = 50,      -- Preis-Tipp nur unter Gegenstaenden mit mind. X % der besten Wirkung
-    ahTab         = true,    -- eigener Reiter "Tränke & Rollen" im Auktionshaus
+    ahTab         = true,    -- eigener Reiter "Buff Bazaar" im Auktionshaus
     ahOpenTab     = false,   -- beim Oeffnen des AH gleich diesen Reiter zeigen
     types = { potion = true, elixir = true, flask = true, scroll = true, weapon = true, shield = true, armorkit = true },
 }
 
 function ns.Print(msg)
-    print("|cff9f7fffPotion Picker|r: " .. tostring(msg))
+    print("|cff9f7fffBuff Bazaar|r: " .. tostring(msg))
 end
 
 local function ApplyDefaults(dst, src)
@@ -41,8 +41,8 @@ local function ApplyDefaults(dst, src)
 end
 
 local function InitDB()
-    PotionPickerDB = type(PotionPickerDB) == "table" and PotionPickerDB or {}
-    local db = PotionPickerDB
+    BuffBazaarDB = type(BuffBazaarDB) == "table" and BuffBazaarDB or {}
+    local db = BuffBazaarDB
     db.settings = type(db.settings) == "table" and db.settings or {}
     ApplyDefaults(db.settings, DEFAULTS)
     db.collapsed = type(db.collapsed) == "table" and db.collapsed or { other = true }
@@ -264,7 +264,7 @@ function ns.RequestRefresh()
         if ns.Redraw then ns.Redraw() end
         local api = ns.OFA()
         if api and ns.infoBarRegistered and type(api.RefreshInfoBarElement) == "function" then
-            pcall(api.RefreshInfoBarElement, "potionpicker_bar")
+            pcall(api.RefreshInfoBarElement, "buffbazaar_bar")
         end
     end)
 end
@@ -273,12 +273,12 @@ function ns.SettingsChanged()
     ns.RequestRefresh()
     local api = ns.OFA()
     if api and ns.settingsRegistered and type(api.RefreshPanel) == "function" then
-        pcall(api.RefreshPanel, "potionpicker_settings")
+        pcall(api.RefreshPanel, "buffbazaar_settings")
     end
 end
 
 ---------------------------------------------------------------------------
--- Diagnose: /potionpicker check <Gegenstand>
+-- Diagnose: /bazaar check <Gegenstand>
 ---------------------------------------------------------------------------
 local function Check(arg)
     local id = tonumber(arg) or tonumber((arg or ""):match("item:(%d+)"))
@@ -288,7 +288,7 @@ local function Check(arg)
             .. ", " .. L["Alchemy recipes"] .. ": " .. #OfaAlchemyItems())
         ns.Print("Auctionator: " .. tostring(src.auctionator) .. ", TSM: " .. tostring(src.tsm)
             .. ", " .. L["Scan"] .. ": " .. #ns.ScannedItems())
-        ns.Print(L["Usage: /potionpicker check <item link or ID>"])
+        ns.Print(L["Usage: /bazaar check <item link or ID>"])
         return
     end
     ns.ClearEffectCache()
@@ -330,9 +330,9 @@ ev:SetScript("OnEvent", function(_, event, arg1)
     end
 end)
 
-SLASH_POTIONPICKER1 = "/potionpicker"
-SLASH_POTIONPICKER2 = "/ppick"
-SlashCmdList.POTIONPICKER = function(msg)
+SLASH_BUFFBAZAAR1 = "/bazaar"
+SLASH_BUFFBAZAAR2 = "/buffbazaar"
+SlashCmdList.BUFFBAZAAR = function(msg)
     local cmd, rest = (msg or ""):match("^%s*(%S*)%s*(.-)%s*$")
     cmd = (cmd or ""):lower()
     if cmd == "scan" then
@@ -344,10 +344,10 @@ SlashCmdList.POTIONPICKER = function(msg)
         ns.Print(ns.S.showAll and L["Showing everything."] or L["Showing only what helps your class."])
         ns.SettingsChanged()
     elseif cmd == "help" then
-        ns.Print("/potionpicker – " .. L["open the list"])
-        ns.Print("/potionpicker scan – " .. L["scan the auction house (it must be open)"])
-        ns.Print("/potionpicker all – " .. L["show everything / only what helps your class"])
-        ns.Print("/potionpicker check <item> – " .. L["how Potion Picker reads an item"])
+        ns.Print("/bazaar – " .. L["open the list"])
+        ns.Print("/bazaar scan – " .. L["scan the auction house (it must be open)"])
+        ns.Print("/bazaar all – " .. L["show everything / only what helps your class"])
+        ns.Print("/bazaar check <item> – " .. L["how Buff Bazaar reads an item"])
     else
         ns.Open()
     end

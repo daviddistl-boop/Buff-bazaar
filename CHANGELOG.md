@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0
+- New name: **Buff Bazaar** (formerly Potion Picker) – it covers much more than potions now.
+  - Folder `BuffBazaar`, commands `/bazaar` and `/buffbazaar`, auction house tab "Buff Bazaar".
+  - Settings and scanned prices start fresh (new saved variables) – scan the auction house once.
+- Own logo (addon list, OneForAll plugin card and info bar).
+
 ## 0.4.1
 - New column "Duration": how long an effect lasts (30 min, 1 hr, 2 hr …, "permanent" for armor kits and shield spikes,
   empty for instant potions). Also in the tooltip and in the buy area of the auction house tab.

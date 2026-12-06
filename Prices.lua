@@ -1,4 +1,4 @@
--- Potion Picker – Preise
+-- Buff Bazaar – Preise
 -- Quellen (wie bei den Cheap Upgrades von OneForAll):
 --   1. eigener AH-Scan (Knopf "AH scannen" bei offenem Auktionshaus: Verbrauchsgueter und Verstaerkungen)
 --   2. Auctionator (oeffentliche API v1)
@@ -17,7 +17,7 @@ local function RealmKey()
 end
 
 local function ScanDB()
-    local db = PotionPickerDB
+    local db = BuffBazaarDB
     db.prices = db.prices or {}
     local key = RealmKey()
     db.prices[key] = db.prices[key] or { items = {}, time = 0 }
@@ -281,7 +281,7 @@ function ns.StartScan()
     if scan.running then return end
     if not ahOpen then ns.Print(L["Open the auction house first."]) return end
     if not (Modern() or Legacy()) then
-        ns.Print(L["This client has no auction house interface Potion Picker knows."])
+        ns.Print(L["This client has no auction house interface Buff Bazaar knows."])
         return
     end
     scan.running, scan.found, scan.result = true, 0, {}

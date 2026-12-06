@@ -1,4 +1,4 @@
--- Potion Picker – Texte
+-- Buff Bazaar – Texte
 -- Englisch ist Standard (die Schluessel selbst), hier stehen die Uebersetzungen.
 
 local ADDON, ns = ...
@@ -12,7 +12,7 @@ function ns.Subst(text, values)
 end
 
 local LOCALE = GetLocale and GetLocale() or "enUS"
-if PotionPickerLocaleOverride then LOCALE = PotionPickerLocaleOverride end
+if BuffBazaarLocaleOverride then LOCALE = BuffBazaarLocaleOverride end
 
 if LOCALE == "deDE" then
     L["%d h"] = "%d Std."
@@ -65,10 +65,10 @@ if LOCALE == "deDE" then
     L["Own scan counts as fresh for"] = "Eigener Scan gilt als frisch für"
     L["Own scan only"] = "Nur eigener Scan"
     L["Own"] = "Hast"
-    L["Potion Picker groups potions, elixirs, flasks and scrolls by their effect. ★ marks the strongest one you can use, € the best value: the lowest price per point among those with at least the share of the best effect set below."] = "Potion Picker sortiert Tränke, Elixiere, Fläschchen und Rollen nach ihrer Wirkung. ★ markiert das Stärkste, das du benutzen kannst, € den Preis-Tipp: den geringsten Preis je Punkt unter denen, die mindestens den unten eingestellten Anteil der besten Wirkung haben."
-    L["Potion Picker settings"] = "Potion Picker – Einstellungen"
+    L["Buff Bazaar groups potions, elixirs, flasks and scrolls by their effect. ★ marks the strongest one you can use, € the best value: the lowest price per point among those with at least the share of the best effect set below."] = "Buff Bazaar sortiert Tränke, Elixiere, Fläschchen und Rollen nach ihrer Wirkung. ★ markiert das Stärkste, das du benutzen kannst, € den Preis-Tipp: den geringsten Preis je Punkt unter denen, die mindestens den unten eingestellten Anteil der besten Wirkung haben."
+    L["Buff Bazaar settings"] = "Buff Bazaar – Einstellungen"
     L["Potion"] = "Trank"
-    L["Potions & scrolls"] = "Tränke & Rollen"
+    L["Buffs & enhancements"] = "Buffs & Verstärkungen"
     L["Potions"] = "Tränke"
     L["Price per point"] = "Preis je Punkt"
     L["Price source"] = "Preisquelle"
@@ -85,7 +85,7 @@ if LOCALE == "deDE" then
     L["Scan"] = "Scan"
     L["Scroll"] = "Rolle"
     L["Scrolls"] = "Rollen"
-    L["Settings of Potion Picker."] = "Einstellungen von Potion Picker."
+    L["Settings of Buff Bazaar."] = "Einstellungen von Buff Bazaar."
     L["Share of the best effect an item needs to be the best value."] = "Anteil der besten Wirkung, den ein Gegenstand für den Preis-Tipp braucht."
     L["Shift-click: link in chat"] = "Shift-Klick: Link in den Chat"
     L["Show \"Other\""] = "\"Sonstiges\" zeigen"
@@ -104,9 +104,9 @@ if LOCALE == "deDE" then
     L["Stop ({n})"] = "Stopp ({n})"
     L["Strongest effect first"] = "Stärkste Wirkung zuerst"
     L["The auction house did not accept the search."] = "Das Auktionshaus hat die Suche nicht angenommen."
-    L["This client has no auction house interface Potion Picker knows."] = "Dieser Client hat keine Auktionshaus-Schnittstelle, die Potion Picker kennt."
+    L["This client has no auction house interface Buff Bazaar knows."] = "Dieser Client hat keine Auktionshaus-Schnittstelle, die Buff Bazaar kennt."
     L["Usable from level {n}."] = "Benutzbar ab Level {n}."
-    L["Usage: /potionpicker check <item link or ID>"] = "Aufruf: /potionpicker check <Gegenstandslink oder ID>"
+    L["Usage: /bazaar check <item link or ID>"] = "Aufruf: /bazaar check <Gegenstandslink oder ID>"
     L["Water breathing, free action, swiftness …"] = "Wasseratmung, Freiheit, Schnelligkeit …"
     L["Without this, the best value would often be the weakest potion – cheap per point, but too weak to help."] = "Ohne diese Grenze wäre der Preis-Tipp oft der schwächste Trank – günstig je Punkt, aber zu schwach, um zu helfen."
     L["You have {n} (bags and bank)."] = "Du hast {n} (Taschen und Bank)."
@@ -114,7 +114,7 @@ if LOCALE == "deDE" then
     L["best value"] = "Preis-Tipp"
     L["best"] = "beste"
     L["best:"] = "beste:"
-    L["how Potion Picker reads an item"] = "wie Potion Picker einen Gegenstand liest"
+    L["how Buff Bazaar reads an item"] = "wie Buff Bazaar einen Gegenstand liest"
     L["none yet – scan the auction house"] = "noch keine – scanne das Auktionshaus"
     L["not found"] = "nicht gefunden"
     L["not installed"] = "nicht installiert"

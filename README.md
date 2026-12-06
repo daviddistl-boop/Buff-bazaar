@@ -1,10 +1,12 @@
-# Potion Picker
+# Buff Bazaar
+
+*Formerly Potion Picker.*
 
 **Which potions, elixirs, flasks, scrolls and enhancements on the auction house are best for me – and which are the best value?**
 
 A plugin page for [OneForAll](https://www.curseforge.com/wow/addons/oneforall-forever) on WoW Forever, built like its *Cheap Upgrades*:
 one list, grouped and collapsible, with the best and the cheapest choice marked.
-It also works without OneForAll (own window via `/potionpicker`).
+It also works without OneForAll (own window via `/bazaar`).
 
 Languages: English and German (follows your game client).
 
@@ -27,7 +29,7 @@ Languages: English and German (follows your game client).
 - Click a row while the auction house is open: it searches for that item. Shift-click links it in chat.
 
 ## Tab in the auction house
-A tab **Potions & scrolls** at the bottom of the auction house window: the same list on the left, a buy area on the right.
+A tab **Buff Bazaar** at the bottom of the auction house window: the same list on the left, a buy area on the right.
 1. Click an item, set the quantity.
 2. **Check price** asks the auction house for the current total (nothing is bought yet).
 3. **Buy** buys exactly that. A red warning shows when the price is more than 50 % above the usual price.
@@ -38,7 +40,7 @@ Turn the tab off or let it open first in the settings.
 
 ## Prices
 Like OneForAll's Cheap Upgrades:
-1. **Own scan** – open the auction house and press **Scan AH** (or `/potionpicker scan`).
+1. **Own scan** – open the auction house and press **Scan AH** (or `/bazaar scan`).
    It reads the lowest price of every consumable and item enhancement, plus a search for each kind of enhancement.
 2. **Auctionator** (its public API)
 3. **TradeSkillMaster** (`DBMinBuyout`, otherwise `DBMarket`)
@@ -52,17 +54,17 @@ a starter list (all scrolls and common potions), your bags and the auction house
 
 ## OneForAll
 Uses only the public `OneForAll_API` (version 1, see [docs/OneForAll_API.md](docs/OneForAll_API.md)):
-- page **Potions & scrolls** in the *3rd party plugins* tab (jigsaw symbol)
-- page **Potion Picker settings** in OneForAll's look
+- page **Buffs & enhancements** in the *3rd party plugins* tab (jigsaw symbol)
+- page **Buff Bazaar settings** in OneForAll's look
 - an element for the info bar (info bar → right-click → *Other addons*): click opens the list, right-click scans
 
 ## Commands
-- `/potionpicker` or `/ppick` – open the list
-- `/potionpicker scan` – scan the auction house (it must be open)
-- `/potionpicker all` – show everything / only what helps your class
-- `/potionpicker check <item link or ID>` – how Potion Picker reads an item (to report wrong effects)
+- `/bazaar` or `/buffbazaar` – open the list
+- `/bazaar scan` – scan the auction house (it must be open)
+- `/bazaar all` – show everything / only what helps your class
+- `/bazaar check <item link or ID>` – how Buff Bazaar reads an item (to report wrong effects)
 
 ## Development
 - `lua5.1 tests/run.lua` – tests outside the game (effect parsing in English and German, list, OneForAll registration, scan)
-- `python tools/build_zip.py` – builds `dist/PotionPicker-<version>.zip`
+- `python tools/build_zip.py` – builds `dist/BuffBazaar-<version>.zip`
 - Release: see [RELEASE.md](RELEASE.md)

@@ -1,0 +1,63 @@
+# Buff Bazaar – Your consumables & enhancements shop
+
+*Text für die CurseForge-Projektseite (Beschreibung, Editor auf Markdown stellen). Englisch zuerst, darunter Deutsch. Stand: 0.5.0.*
+
+---
+
+**Which potions, elixirs, scrolls and enhancements on the auction house are best for me – and which are the best value?**
+
+Buff Bazaar looks at everything the auction house offers to make your character stronger for a while – and tells you what's worth buying. Made for WoW Forever, as a plugin page for **OneForAll** (works without it, too).
+
+### What it shows
+- **Potions, elixirs, flasks and scrolls**, grouped by effect: healing, mana, Strength, Agility, Stamina, Intellect, Spirit, attack power, spell damage, healing power, armor, fire/frost/… protection, resistances and more.
+- **Weapon, shield and armor enhancements**: sharpening stones and weightstones, wizard and mana oils, armor kits and shield spikes – in their own groups, because they work together with your elixirs.
+- **Only what helps you** – your class, your level. A warrior sees no mana potions, a mage no sharpening stones. *Show all* turns that off.
+- **★ Best** – the strongest one you can use. **€ Best value** – the lowest price per point among the strong ones (not just the weakest potion).
+- **Duration, price, price per point** and **how many you already have** (bags and bank).
+- **What's already applied** – armor kits and enchants on chest, legs, hands and feet, an active stone or oil on your weapon, a spike on your shield. Enhancements that improve nothing are marked *no gain*.
+
+### Buy right in the auction house
+A **Buff Bazaar** tab at the bottom of the auction house: pick an item, set the quantity, **Check price** asks the auction house for the real total – **Buy** buys exactly that. A warning shows when the price is far above the usual one, and you never buy your own auctions.
+
+### Prices
+- **Own scan** – one click on *Scan AH* reads every consumable and enhancement.
+- **Auctionator** or **TradeSkillMaster** – used automatically if installed.
+
+### Works with OneForAll
+Uses OneForAll's public plugin API: a page in the *3rd party plugins* tab, a settings page in OneForAll's look and an info bar element. OneForAll's alchemy recipes add new WoW Forever potions automatically. Without OneForAll, `/bazaar` opens its own window.
+
+### Commands
+- `/bazaar` – open the list
+- `/bazaar scan` – scan the auction house
+- `/bazaar all` – show everything / only what helps your class
+- `/bazaar check <item>` – how Buff Bazaar reads an item
+
+Languages: English and German.
+
+---
+
+## Deutsch
+
+**Welche Tränke, Elixiere, Rollen und Verstärkungen im Auktionshaus sind die besten für mich – und welche die preiswertesten?**
+
+Buff Bazaar schaut sich alles im Auktionshaus an, was deinen Charakter eine Zeit lang stärker macht, und sagt dir, was sich lohnt. Gemacht für WoW Forever, als Plugin-Seite für **OneForAll** (funktioniert auch ohne).
+
+### Was es zeigt
+- **Tränke, Elixiere, Fläschchen und Rollen**, nach Wirkung sortiert: Heilung, Mana, Stärke, Beweglichkeit, Ausdauer, Intelligenz, Willenskraft, Angriffskraft, Zauberschaden, Heilung, Rüstung, Feuer-/Frost-/…schutz, Widerstände und mehr.
+- **Waffen-, Schild- und Rüstungsverstärkungen**: Wetz- und Gewichtssteine, Zauber- und Manaöle, Rüstungssets und Schildstacheln – in eigenen Gruppen, weil sie zusätzlich zu Elixieren wirken.
+- **Nur, was dir hilft** – deine Klasse, dein Level. Ein Krieger sieht keine Manatränke, ein Magier keine Wetzsteine. *Alle zeigen* schaltet das ab.
+- **★ Beste Wahl** – das Stärkste, das du benutzen kannst. **€ Preis-Tipp** – der geringste Preis je Punkt unter den starken (nicht einfach der schwächste Trank).
+- **Dauer, Preis, Preis je Punkt** und **wie viele du schon hast** (Taschen und Bank).
+- **Was schon angebracht ist** – Rüstungssets und Verzauberungen an Brust, Beinen, Händen und Füßen, ein aktiver Stein oder ein Öl auf der Waffe, ein Stachel am Schild. Was nichts verbessert, ist mit *bringt nichts* markiert.
+
+### Direkt im Auktionshaus kaufen
+Ein Reiter **Buff Bazaar** unten im Auktionshaus: Gegenstand wählen, Menge einstellen, **Preis prüfen** fragt das Auktionshaus nach dem echten Gesamtpreis – **Kaufen** kauft genau das. Eine Warnung erscheint, wenn der Preis weit über dem üblichen liegt, und eigene Angebote werden nie gekauft.
+
+### Preise
+- **Eigener Scan** – ein Klick auf *AH scannen* liest alle Verbrauchsgüter und Verstärkungen.
+- **Auctionator** oder **TradeSkillMaster** – werden automatisch genutzt, wenn installiert.
+
+### Mit OneForAll
+Nutzt die öffentliche Plugin-Schnittstelle von OneForAll: eine Seite im Tab *3rd party plugins*, eine Einstellungsseite im OneForAll-Look und ein Element für die Infoleiste. Über die Alchemie-Rezepte von OneForAll kommen neue WoW-Forever-Tränke automatisch dazu. Ohne OneForAll öffnet `/bazaar` ein eigenes Fenster.
+
+Sprachen: Englisch und Deutsch.

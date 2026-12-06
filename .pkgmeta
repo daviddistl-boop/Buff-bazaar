@@ -1,4 +1,4 @@
-package-as: PotionPicker
+package-as: BuffBazaar
 
 ignore:
   - assets
@@ -6,6 +6,7 @@ ignore:
   - tests
   - docs
   - RELEASE.md
+  - CURSEFORGE.md
 
 # Wird bei jedem automatischen Upload als optionale Abhaengigkeit eingetragen
 optional-dependencies:

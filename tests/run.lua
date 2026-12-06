@@ -1,4 +1,4 @@
--- Potion Picker – Tests ausserhalb des Spiels
+-- Buff Bazaar – Tests ausserhalb des Spiels
 -- Aufruf im Addon-Ordner:  lua5.1 tests/run.lua
 -- Bildet die benoetigten WoW- und OneForAll-Schnittstellen nach, laedt alle Dateien wie die .toc
 -- und prueft das Lesen der Wirkungen (Deutsch und Englisch), die Liste und die Anmeldung bei OneForAll.
@@ -169,10 +169,10 @@ OneForAll_API = {
 ---------------------------------------------------------------------------
 local function LoadAddon()
     local ns = {}
-    local toc = io.open("PotionPicker.toc"):read("*a")
+    local toc = io.open("BuffBazaar.toc"):read("*a")
     for file in toc:gmatch("\n([%w_]+%.lua)") do
         local chunk = assert(loadfile(file))
-        chunk("PotionPicker", ns)
+        chunk("BuffBazaar", ns)
     end
     return ns
 end
@@ -309,7 +309,7 @@ ARMOR = "Armor"
 STRING_SCHOOL_FIRE = nil
 frames = {}
 registered, bar = {}, {}
-PotionPickerDB = nil
+BuffBazaarDB = nil
 
 ITEMS = {
     [13446] = { name = "Major Healing Potion", subClassID = 1, minLevel = 45, tooltip = { "Use: Restores 1050 to 1750 health." } },
@@ -371,14 +371,14 @@ C_Item.GetItemInfoInstant = function(id)
 end
 
 ns = LoadAddon()
-Fire("ADDON_LOADED", "PotionPicker")
+Fire("ADDON_LOADED", "BuffBazaar")
 eq("panel registered", ns.panelRegistered, true)
 eq("settings registered", ns.settingsRegistered, true)
 eq("infobar registered", ns.infoBarRegistered, true)
-eq("main panel label", registered.potionpicker_main and registered.potionpicker_main.label, "Potions & scrolls")
+eq("main panel label", registered.buffbazaar_main and registered.buffbazaar_main.label, "Buffs & enhancements")
 
 -- Einstellungsseite: jede Zeile lesen und schreiben
-for i, r in ipairs(registered.potionpicker_settings.settings) do
+for i, r in ipairs(registered.buffbazaar_settings.settings) do
     if r.get then
         local v = r.get()
         r.set(v)
@@ -503,7 +503,7 @@ eq("superior shown but not usable", superiorShown, true)
 
 -- Plugin-Seite bauen und zeichnen (darf nicht abstuerzen)
 local panel = Mock()
-registered.potionpicker_main.create(panel)
+registered.buffbazaar_main.create(panel)
 RunTimers(30)
 ns.Redraw()
 eq("view drawn", ns.IsShown(), true)
@@ -576,11 +576,11 @@ C_AuctionHouse.PlaceBid = function(id, amount) bought[#bought + 1] = { auction =
 
 Fire("AUCTION_HOUSE_SHOW")
 RunTimers()
-eq("tab created", PotionPickerAHTab ~= nil, true)
-eq("page hidden", PotionPickerAHPage.shown, false)
-PotionPickerAHTab.scripts.OnClick()
+eq("tab created", BuffBazaarAHTab ~= nil, true)
+eq("page hidden", BuffBazaarAHPage.shown, false)
+BuffBazaarAHTab.scripts.OnClick()
 RunTimers()
-eq("page shown", PotionPickerAHPage.shown, true)
+eq("page shown", BuffBazaarAHPage.shown, true)
 
 -- Massenware: Preis pruefen, dann kaufen
 local heal = { id = 13446, name = "Major Healing Potion", price = 25000 }
@@ -620,12 +620,12 @@ eq("cancel state", ns.buy.state, "idle")
 
 -- Blizzard-Reiter blendet unsere Seite aus
 tab1.scripts.OnClick()
-eq("blizzard tab hides page", PotionPickerAHPage.shown, false)
+eq("blizzard tab hides page", BuffBazaarAHPage.shown, false)
 
 -- Slash-Befehle
-SlashCmdList.POTIONPICKER("check 13446")
-SlashCmdList.POTIONPICKER("check")
-SlashCmdList.POTIONPICKER("")
+SlashCmdList.BUFFBAZAAR("check 13446")
+SlashCmdList.BUFFBAZAAR("check")
+SlashCmdList.BUFFBAZAAR("")
 
 print = realPrint
 if os.getenv("VERBOSE") then for _, l in ipairs(print_buffer) do print(l) end end

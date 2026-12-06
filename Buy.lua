@@ -1,4 +1,4 @@
--- Potion Picker – Kaufen im Auktionshaus
+-- Buff Bazaar – Kaufen im Auktionshaus
 -- Ablauf in zwei Schritten, damit nie ohne Blick auf den echten Preis gekauft wird:
 --   1. ns.BuyPrepare(entry, menge): fragt beim Auktionshaus den aktuellen Preis an
 --      -> Zustand "confirm" mit Gesamtpreis vom Server

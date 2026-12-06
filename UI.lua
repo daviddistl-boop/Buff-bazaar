@@ -1,4 +1,4 @@
--- Potion Picker – Liste
+-- Buff Bazaar – Liste
 -- Wird in die Plugin-Seite von OneForAll gebaut (Plugin.lua) oder, ohne OneForAll, in ein eigenes Fenster.
 -- Aufbau: Kopfzeile (Status, Knoepfe) | Spaltenkoepfe | einklappbare Gruppen je Wirkung wie bei den Cheap Upgrades.
 
@@ -346,7 +346,7 @@ function ns.BuildView(parent, opts)
 
     v.title = Text(parent, "GameFontNormalLarge")
     v.title:SetPoint("TOPLEFT", 12, -10)
-    v.title:SetText(L["Potions & scrolls"])
+    v.title:SetText(L["Buffs & enhancements"])
 
     v.status = Text(parent, "GameFontHighlightSmall")
     v.status:SetPoint("TOPLEFT", v.title, "BOTTOMLEFT", 0, -4)
@@ -509,7 +509,7 @@ end
 local standalone
 function ns.OpenStandalone()
     if not standalone then
-        local f = CreateFrame("Frame", "PotionPickerFrame", UIParent, "BasicFrameTemplateWithInset")
+        local f = CreateFrame("Frame", "BuffBazaarFrame", UIParent, "BasicFrameTemplateWithInset")
         f:SetSize(760, 500)
         f:SetPoint("CENTER")
         f:SetMovable(true)
@@ -518,8 +518,8 @@ function ns.OpenStandalone()
         f:SetScript("OnDragStart", f.StartMoving)
         f:SetScript("OnDragStop", f.StopMovingOrSizing)
         f:SetFrameStrata("HIGH")
-        if f.TitleText then f.TitleText:SetText("Potion Picker " .. ns.VERSION) end
-        tinsert(UISpecialFrames, "PotionPickerFrame")
+        if f.TitleText then f.TitleText:SetText("Buff Bazaar " .. ns.VERSION) end
+        tinsert(UISpecialFrames, "BuffBazaarFrame")
         local inner = CreateFrame("Frame", nil, f)
         inner:SetPoint("TOPLEFT", 4, -24)
         inner:SetPoint("BOTTOMRIGHT", -4, 4)
@@ -534,7 +534,7 @@ end
 function ns.Open()
     local api = ns.OFA()
     if api and ns.panelRegistered and type(api.OpenPanel) == "function" then
-        local ok, res = pcall(api.OpenPanel, "potionpicker_main")
+        local ok, res = pcall(api.OpenPanel, "buffbazaar_main")
         if ok and res ~= false then return end
     end
     ns.OpenStandalone()

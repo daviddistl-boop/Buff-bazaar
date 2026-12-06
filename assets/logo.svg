@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#232838"/><stop offset="1" stop-color="#151925"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f6d27a"/><stop offset="0.55" stop-color="#e0a93a"/><stop offset="1" stop-color="#a86f1c"/>
+    </linearGradient>
+    <linearGradient id="liquid" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ff6fae"/><stop offset="1" stop-color="#c0185c"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.62" r="0.5">
+      <stop offset="0" stop-color="#ff4f9a" stop-opacity="0.55"/><stop offset="1" stop-color="#ff4f9a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.10"/><stop offset="0.5" stop-color="#ffffff" stop-opacity="0.28"/><stop offset="1" stop-color="#ffffff" stop-opacity="0.08"/>
+    </linearGradient>
+    <clipPath id="flaskClip"><path d="M178 168 L178 214 C138 228 116 262 116 296 C116 342 154 372 200 372 C246 372 284 342 284 296 C284 262 262 228 222 214 L222 168 Z"/></clipPath>
+  </defs>
+
+  <!-- Hintergrund -->
+  <rect x="8" y="8" width="384" height="384" rx="56" fill="url(#bg)"/>
+
+  <!-- Marktstand-Markise -->
+  <g transform="translate(0 -16)">
+    <path d="M40 64 L360 64 L376 132 L24 132 Z" fill="url(#gold)" stroke="#6b4512" stroke-width="5" stroke-linejoin="round"/>
+    <g fill="#4b2a78">
+      <path d="M71 64 L113 64 L105 132 L55 132 Z"/>
+      <path d="M155 64 L197 64 L196 132 L146 132 Z" transform="translate(4 0)"/>
+      <path d="M243 64 L285 64 L295 132 L245 132 Z"/>
+      <path d="M327 64 L360 64 L376 132 L336 132 Z"/>
+    </g>
+    <!-- Bogenkante -->
+    <path d="M24 132 Q46 162 68 132 Q90 162 112 132 Q134 162 156 132 Q178 162 200 132 Q222 162 244 132 Q266 162 288 132 Q310 162 332 132 Q354 162 376 132 Z"
+          fill="url(#gold)" stroke="#6b4512" stroke-width="5" stroke-linejoin="round"/>
+  </g>
+
+  <g transform="translate(200 362) scale(0.88) translate(-200 -362)">
+  <!-- Leuchten -->
+  <circle cx="200" cy="300" r="120" fill="url(#glow)"/>
+
+  <!-- Trank -->
+  <g>
+    <g clip-path="url(#flaskClip)">
+      <rect x="100" y="160" width="200" height="220" fill="#2a2f45"/>
+      <path d="M100 262 Q150 248 200 262 T300 262 L300 380 L100 380 Z" fill="url(#liquid)"/>
+      <circle cx="170" cy="312" r="9" fill="#ffd1e6" opacity="0.8"/>
+      <circle cx="226" cy="290" r="6" fill="#ffd1e6" opacity="0.7"/>
+      <circle cx="205" cy="336" r="5" fill="#ffd1e6" opacity="0.6"/>
+      <rect x="100" y="160" width="200" height="220" fill="url(#glass)"/>
+    </g>
+    <path d="M178 168 L178 214 C138 228 116 262 116 296 C116 342 154 372 200 372 C246 372 284 342 284 296 C284 262 262 228 222 214 L222 168 Z"
+          fill="none" stroke="#e8ecf5" stroke-width="7" stroke-linejoin="round"/>
+    <!-- Hals / Korken -->
+    <rect x="170" y="152" width="60" height="18" rx="6" fill="url(#gold)" stroke="#6b4512" stroke-width="4"/>
+    <rect x="182" y="132" width="36" height="24" rx="6" fill="#9b6a3a" stroke="#5a3a1a" stroke-width="4"/>
+    <!-- Glanz -->
+    <path d="M140 300 C140 272 156 252 176 242" fill="none" stroke="#ffffff" stroke-opacity="0.55" stroke-width="7" stroke-linecap="round"/>
+  </g>
+
+  </g>
+
+  <!-- Goldmuenze -->
+  <g transform="translate(300 318)">
+    <circle r="44" fill="url(#gold)" stroke="#6b4512" stroke-width="6"/>
+    <circle r="31" fill="none" stroke="#fff1c4" stroke-opacity="0.65" stroke-width="4"/>
+    <text x="0" y="15" text-anchor="middle" font-family="Georgia, 'DejaVu Serif', serif" font-weight="bold" font-size="44" fill="#7a4d12">G</text>
+  </g>
+
+  <!-- Funkeln -->
+  <g fill="#fff3c2">
+    <path d="M86 210 l6 16 16 6 -16 6 -6 16 -6 -16 -16 -6 16 -6z"/>
+    <path d="M318 196 l4 11 11 4 -11 4 -4 11 -4 -11 -11 -4 11 -4z"/>
+    <path d="M96 318 l3 8 8 3 -8 3 -3 8 -3 -8 -8 -3 8 -3z"/>
+  </g>
+</svg>

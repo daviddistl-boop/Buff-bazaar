@@ -1,4 +1,4 @@
--- Potion Picker – feste Daten
+-- Buff Bazaar – feste Daten
 -- Bekannte Gegenstaende (als Startliste, auch ohne OneForAll und ohne AH-Scan),
 -- welche Wirkungen fuer welche Klasse sinnvoll sind und in welcher Reihenfolge die Gruppen stehen.
 -- Die Wirkung selbst wird NICHT hier gepflegt, sondern zur Laufzeit aus dem Tooltip gelesen (Effects.lua).

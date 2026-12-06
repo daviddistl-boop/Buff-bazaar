@@ -1,5 +1,5 @@
--- Potion Picker – Reiter im Auktionshaus
--- Ein eigener Reiter "Tränke & Rollen" unten am Auktionshaus-Fenster. Er legt eine Seite ueber den
+-- Buff Bazaar – Reiter im Auktionshaus
+-- Ein eigener Reiter "Buff Bazaar" unten am Auktionshaus-Fenster. Er legt eine Seite ueber den
 -- Inhalt des Auktionshauses: links die Liste, rechts der Kauf-Bereich (Menge, Preis vom Server, Kaufen).
 -- Die Reiter von Blizzard werden nicht veraendert; ein Klick auf einen von ihnen blendet unsere Seite aus.
 
@@ -238,7 +238,7 @@ local function CreateTab(host, kind)
     -- Vorlage der vorhandenen Reiter, sonst allgemeine Reiter-Vorlagen
     for _, template in ipairs({ "AuctionHouseFrameDisplayModeTabTemplate", "AuctionHouseFrameTabTemplate",
         "PanelTabButtonTemplate", "AuctionTabTemplate", "CharacterFrameTabButtonTemplate" }) do
-        local ok, t = pcall(CreateFrame, "Button", "PotionPickerAHTab", host, template)
+        local ok, t = pcall(CreateFrame, "Button", "BuffBazaarAHTab", host, template)
         if ok and t then tab = t break end
     end
     if not tab then return end
@@ -250,7 +250,7 @@ local function CreateTab(host, kind)
     end
     tab:ClearAllPoints()
     tab:SetPoint("LEFT", last, "RIGHT", x, y)
-    tab:SetText(L["Potions & scrolls"])
+    tab:SetText("Buff Bazaar")
     if _G.PanelTemplates_TabResize then pcall(_G.PanelTemplates_TabResize, tab, 0) end
     -- Vorlagen von Blizzard bringen eigene Klick-Skripte mit (Anzeigemodus wechseln) – die ersetzen wir
     tab:SetScript("OnClick", function()
@@ -265,7 +265,7 @@ local function CreateTab(host, kind)
 end
 
 local function CreatePage(host, kind)
-    page = CreateFrame("Frame", "PotionPickerAHPage", host)
+    page = CreateFrame("Frame", "BuffBazaarAHPage", host)
     if kind == "modern" then
         page:SetPoint("TOPLEFT", 4, -26)
         page:SetPoint("BOTTOMRIGHT", -4, 4)

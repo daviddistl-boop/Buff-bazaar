@@ -1,6 +1,6 @@
 # Baut bei jedem Git-Tag (z. B. v0.3.0) das Paket und laedt es zu CurseForge hoch.
 # Benoetigt das Repository-Secret CF_API_KEY (CurseForge -> Profil -> API Tokens)
-# und die Zeile "## X-Curse-Project-ID: <ID>" in PotionPicker.toc.
+# und die Zeile "## X-Curse-Project-ID: <ID>" in BuffBazaar.toc.
 name: Release
 
 on:

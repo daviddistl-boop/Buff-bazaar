@@ -1,14 +1,14 @@
--- Potion Picker – Anbindung an OneForAll
+-- Buff Bazaar – Anbindung an OneForAll
 -- Nutzt nur die oeffentliche OneForAll_API (Version 1, siehe docs/OneForAll_API.md):
---   * eine Seite "Tränke & Rollen" im Tab "3rd party plugins" (Puzzle-Symbol)
+--   * eine Seite "Buffs & Verstärkungen" im Tab "3rd party plugins" (Puzzle-Symbol)
 --   * eine Einstellungsseite im Aussehen von OneForAll
 --   * ein Element fuer die Infoleiste (Klick oeffnet die Liste)
--- Ohne OneForAll laeuft das Addon mit eigenem Fenster weiter (/potionpicker).
+-- Ohne OneForAll laeuft das Addon mit eigenem Fenster weiter (/bazaar).
 
 local ADDON, ns = ...
 local L = ns.L
 
-local ICON = "Interface\\Icons\\INV_Potion_54"
+local ICON = "Interface\\AddOns\\BuffBazaar\\Media\\logo"
 local ICON_SETTINGS = "Interface\\Icons\\INV_Potion_93"
 
 local function Report(what, ok, err)
@@ -35,7 +35,7 @@ local function SettingsRows()
     end
     return {
         { type = "heading", text = L["List"] },
-        { type = "text", text = L["Potion Picker groups potions, elixirs, flasks and scrolls by their effect. ★ marks the strongest one you can use, € the best value: the lowest price per point among those with at least the share of the best effect set below."] },
+        { type = "text", text = L["Buff Bazaar groups potions, elixirs, flasks and scrolls by their effect. ★ marks the strongest one you can use, € the best value: the lowest price per point among those with at least the share of the best effect set below."] },
         toggle(L["Show all effects"], L["Also effects that do nothing for your class."], "showAll"),
         toggle(L["Show items without a price"], L["Items nobody sells right now (or not scanned yet)."], "showNoPrice"),
         toggle(L["Show \"Other\""], L["Water breathing, free action, swiftness …"], "showOther"),
@@ -112,9 +112,9 @@ function ns.RegisterWithOneForAll()
 
     if type(api.RegisterPanel) == "function" then
         local ok, res, err = pcall(api.RegisterPanel, {
-            addon = "Potion Picker",
-            key = "potionpicker_main",
-            label = L["Potions & scrolls"],
+            addon = "Buff Bazaar",
+            key = "buffbazaar_main",
+            label = L["Buffs & enhancements"],
             desc = L["Best and cheapest potions, elixirs and scrolls on the auction house for you."],
             icon = ICON,
             create = function(panel) ns.BuildView(panel) end,
@@ -123,10 +123,10 @@ function ns.RegisterWithOneForAll()
         Report("RegisterPanel", ok and res, ok and err or res)
 
         ok, res, err = pcall(api.RegisterPanel, {
-            addon = "Potion Picker",
-            key = "potionpicker_settings",
-            label = L["Potion Picker settings"],
-            desc = L["Settings of Potion Picker."],
+            addon = "Buff Bazaar",
+            key = "buffbazaar_settings",
+            label = L["Buff Bazaar settings"],
+            desc = L["Settings of Buff Bazaar."],
             icon = ICON_SETTINGS,
             settings = SettingsRows(),
         })
@@ -136,12 +136,12 @@ function ns.RegisterWithOneForAll()
 
     if type(api.RegisterInfoBarElement) == "function" then
         local ok, res, err = pcall(api.RegisterInfoBarElement, {
-            addon = "Potion Picker",
-            key = "potionpicker_bar",
-            label = "Potion Picker",
+            addon = "Buff Bazaar",
+            key = "buffbazaar_bar",
+            label = "Buff Bazaar",
             icon = ICON,
             tooltip = function(tooltip)
-                tooltip:AddLine("Potion Picker")
+                tooltip:AddLine("Buff Bazaar")
                 tooltip:AddLine(L["Click: open the list"], 1, 1, 1)
                 if ns.IsAuctionHouseOpen() then tooltip:AddLine(L["Right-click: scan the auction house"], 1, 1, 1) end
             end,
