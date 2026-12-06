@@ -4,6 +4,7 @@
 ## Notes-deDE: Die besten und günstigsten Tränke, Elixiere, Fläschchen, Rollen sowie Waffen-, Schild- und Rüstungsverstärkungen im Auktionshaus für deinen Charakter – mit Kauf-Reiter im Auktionshaus. Plugin-Seite für OneForAll.
 ## Author: Wcked Larry
 ## Version: 0.5.0
+## X-Curse-Project-ID: 1855849
 ## Category: Auction House
 ## Category-deDE: Auktionshaus
 ## OptionalDeps: OneForAll, Auctionator, TradeSkillMaster
