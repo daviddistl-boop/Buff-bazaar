@@ -24,6 +24,7 @@ Languages: English and German (follows your game client).
   target. In the auction house tab, the **Stock** page on the right lists every group with a box for the amount, and
   picking an item suggests the missing amount.
 - **Only what helps your class** (a warrior sees no mana potions or Intellect scrolls). *Show all* turns that off.
+- **Minimum duration** (optional): hide everything that lasts shorter, e.g. under 30 minutes. Instant potions stay.
 - **Only what you can use at your level** (optionally items for the next few levels, in red).
 - Per group:
   - **★ Best** – the strongest one you can use right now (with a price).

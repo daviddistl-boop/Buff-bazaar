@@ -26,6 +26,8 @@
 - New: "Strongest only" (on by default; checkbox above the list and in the settings): per group only the strongest
   items you can use – no level 5 scrolls at level 30. It works per duration: a weaker item that lasts longer
   (e.g. +5 for 1 hour next to +8 for 30 minutes) stays. Items you own and items for the next levels stay visible.
+- New: minimum duration (settings, and under "Stock" in the auction house tab): hides items that last shorter, e.g.
+  everything under 30 minutes. Instant potions (healing, mana) and items you own stay.
 - The title in the auction house tab is no longer covered by the portrait; the ★/€ legend moved into the tooltip of
   the column header so it no longer overlaps the columns.
 

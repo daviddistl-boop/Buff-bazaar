@@ -194,9 +194,34 @@ BuildStock = function(pane)
     st.help:SetSpacing(2)
     st.help:SetText(L["How many do you want of each group? Full groups are hidden in the list until something is missing again. Empty or 0 = no target."])
 
+    -- Mindestdauer: Klick schaltet weiter (Aus, 1, 5, 10, 30 Min., 1, 2 Std.)
+    local dl = Text(st, "GameFontNormalSmall")
+    dl:SetPoint("TOPLEFT", st.help, "BOTTOMLEFT", 0, -10)
+    dl:SetText(L["Minimum duration"])
+    st.dur = Btn(st, "", 90)
+    st.dur:SetHeight(20)
+    st.dur:SetPoint("LEFT", dl, "RIGHT", 8, 0)
+    local STEPS = { 0, 1, 5, 10, 30, 60, 120 }
+    st.dur:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    st.dur:SetScript("OnClick", function(_, button)
+        local cur, idx = ns.S.minDuration or 0, 1
+        for i, v in ipairs(STEPS) do if v == cur then idx = i end end
+        idx = button == "RightButton" and (idx - 2) % #STEPS + 1 or idx % #STEPS + 1
+        ns.S.minDuration = STEPS[idx]
+        ns.SettingsChanged()
+    end)
+    st.dur:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(L["Minimum duration"])
+        GameTooltip:AddLine(L["Hide items that last shorter. Instant potions (healing, mana) are always shown."], 1, 1, 1, true)
+        GameTooltip:AddLine(L["Click: longer – right-click: shorter"], .5, .5, .5)
+        GameTooltip:Show()
+    end)
+    st.dur:SetScript("OnLeave", GameTooltip_Hide)
+
     local cw = PANE_W - 34 -- Breite der Zeilen (Platz fuer die Scrollleiste)
     local sf = CreateFrame("ScrollFrame", nil, st, "UIPanelScrollFrameTemplate")
-    sf:SetPoint("TOPLEFT", st.help, "BOTTOMLEFT", -4, -24)
+    sf:SetPoint("TOPLEFT", dl, "BOTTOMLEFT", -4, -22)
     sf:SetPoint("BOTTOMRIGHT", -26, 4)
     local content = CreateFrame("Frame", nil, sf)
     content:SetSize(cw, 10)
@@ -218,6 +243,8 @@ end
 local function DrawStock(data)
     local st = pane and pane.stockArea
     if not st or not data or not data.stock then return end
+    local md = ns.S.minDuration or 0
+    st.dur:SetText(md > 0 and ns.FormatDuration(md * 60) or L["Off"])
     local n = 0
     for _, g in ipairs(data.stock) do
         n = n + 1

@@ -353,6 +353,9 @@ local function StatusText()
     local _, class = UnitClass("player")
     local cname = (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[class]) or class or ""
     parts[2] = ns.S.showAll and L["all effects"] or ns.Subst(L["useful for {class}"], { class = cname })
+    if (ns.S.minDuration or 0) > 0 then
+        parts[3] = ns.Subst(L["at least {d}"], { d = ns.FormatDuration(ns.S.minDuration * 60) })
+    end
     return table.concat(parts, "  ·  ")
 end
 

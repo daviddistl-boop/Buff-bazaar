@@ -21,6 +21,7 @@ local DEFAULTS = {
     showOther     = true,    -- Gruppe "Sonstiges" (Wasseratmung, Freiheit ...)
     valueShare    = 50,      -- Preis-Tipp nur unter Gegenstaenden mit mind. X % der besten Wirkung
     restockOnly   = false,   -- nur Gruppen zeigen, bei denen zur Ziel-Menge noch etwas fehlt
+    minDuration   = 0,       -- Mindestdauer in Minuten (0 = aus); Sofort-Traenke und Dauerhaftes zaehlen nicht
     strongestOnly = true,    -- je Gruppe nur die staerksten benutzbaren Gegenstaende (keine Level-5-Rollen mit Level 30)
     hideStocked   = true,    -- Gruppen ausblenden, deren Ziel-Menge erreicht ist (bis wieder etwas fehlt)
     ahTab         = true,    -- eigener Reiter "Buff Bazaar" im Auktionshaus
@@ -297,12 +298,16 @@ function ns.BuildList()
                 local ok = true
                 if not S.showAll and not ns.IsRelevant(eff.kind, relevant, class) then ok = false end
                 if eff.kind == "other" and not S.showOther then ok = false end
+                if (S.minDuration or 0) > 0 and eff.duration and eff.duration >= 0
+                    and eff.duration < S.minDuration * 60 then ok = "short" end
                 if d.minLevel > level + (S.levelAhead or 0) then ok = false end
                 local price, src, age = ns.GetPrice(id)
                 local owned = (GetItemCount and GetItemCount(id, true)) or 0
                 local incoming = ns.Incoming(id)
                 -- was du schon hast (oder in der Post), steht immer drin – auch ohne AH-Preis
                 if not price and not S.showNoPrice and owned == 0 and incoming == 0 then ok = false end
+                -- zu kurz: nur ausblenden, wenn du keine davon hast
+                if ok == "short" then ok = owned > 0 or incoming > 0 end
                 if ok then
                     total = total + 1
                     local e = {

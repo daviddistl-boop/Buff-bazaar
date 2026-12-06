@@ -44,6 +44,16 @@ local function SettingsRows()
         },
         toggle(L["Strongest only"], L["No level 5 scrolls at level 30: per group only the strongest – for each duration."], "strongestOnly",
             L["Per group only the strongest items you can use – no level 5 scrolls at level 30. Weaker ones that last longer stay, so do items you own."]),
+        {
+            type = "dropdown", label = L["Minimum duration"],
+            desc = L["Hide items that last shorter. Instant potions (healing, mana) are always shown."],
+            values = {
+                { 0, L["Off"] }, { 1, ns.FormatDuration(60) }, { 5, ns.FormatDuration(300) }, { 10, ns.FormatDuration(600) },
+                { 30, ns.FormatDuration(1800) }, { 60, ns.FormatDuration(3600) }, { 120, ns.FormatDuration(7200) },
+            },
+            get = function() return S().minDuration or 0 end,
+            set = function(value) S().minDuration = tonumber(value) or 0 ns.SettingsChanged() end,
+        },
         toggle(L["Hide groups that are stocked up"], L["A group with a target amount disappears once you have enough – and comes back when something is missing."], "hideStocked"),
         toggle(L["Show items without a price"], L["Items nobody sells right now (or not scanned yet)."], "showNoPrice"),
         toggle(L["Show \"Other\""], L["Water breathing, free action, swiftness …"], "showOther"),

@@ -543,6 +543,27 @@ eq("has targets", ns.HasTargets(), true)
 ns.ClearTargets()
 eq("targets cleared", ns.HasTargets(), false)
 
+-- Mindestdauer: kurze Wirkungen weg, Sofort-Traenke bleiben
+do
+    local function Durations()
+        local short, instant = false, false
+        for _, g in ipairs(ns.BuildList().groups) do
+            for _, e in ipairs(g.entries) do
+                if e.duration and e.duration >= 0 and e.duration < 1800 then short = true end
+                if not e.duration then instant = true end
+            end
+        end
+        return short, instant
+    end
+    local s0 = Durations()
+    eq("short effects exist", s0, true)
+    ns.S.minDuration = 30
+    local s1, i1 = Durations()
+    eq("min duration hides short", s1, false)
+    eq("instant potions stay", i1, true)
+    ns.S.minDuration = 0
+end
+
 -- Was man hat, steht auch ohne Preis in der Liste
 ITEMS[5634] = { name = "Free Action Potion", subClassID = 1, minLevel = 20, tooltip = { "Use: Makes you immune to Stun and Movement Impairing effects for the next 30 sec." } }
 OWNED = { [5634] = { 1, 4 } } -- 1 in den Taschen, 4 mit Bank

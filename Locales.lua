@@ -234,4 +234,9 @@ if LOCALE == "deDE" then
     L["Price added up from the offers. The auction house is asked again before buying."] = "Preis aus den Angeboten berechnet. Vor dem Kauf wird das Auktionshaus noch einmal gefragt."
     L["Price added up from the offers. \"Buy\" asks the auction house for the exact total first – then click \"Buy\" once more."] = "Preis aus den Angeboten berechnet. „Kaufen“ fragt das Auktionshaus erst nach dem genauen Gesamtpreis – danach noch einmal „Kaufen“ klicken."
     L["The auction house did not prepare the purchase. Use \"Show in auction house\" and buy there."] = "Das Auktionshaus hat den Kauf nicht vorbereitet. Nutze „Im Auktionshaus zeigen“ und kaufe dort."
+    L["Minimum duration"] = "Mindestdauer"
+    L["Hide items that last shorter. Instant potions (healing, mana) are always shown."] = "Gegenstände ausblenden, die kürzer wirken. Sofort-Tränke (Heilung, Mana) bleiben immer."
+    L["Off"] = "Aus"
+    L["at least {d}"] = "ab {d}"
+    L["Click: longer – right-click: shorter"] = "Klick: länger – Rechtsklick: kürzer"
 end
