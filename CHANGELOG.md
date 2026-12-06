@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0
+- New: target amounts per group. Right-click a group (e.g. "Healing potions") and enter how many you want to have.
+  The header shows "3/10 – 7 missing" or "full".
+- "Only restock" (next to "Show all" and in the settings) shows only groups where something is missing.
+- Auction house tab: picking an item from such a group fills in the missing amount as quantity.
+- Targets are saved per character.
+
 ## 0.5.1
 - Auction house tab: the Buff Bazaar page now closes reliably when you switch to another auction house tab
   (also in clients that don't report tab clicks), and it has its own close button.

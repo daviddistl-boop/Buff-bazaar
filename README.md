@@ -19,6 +19,8 @@ Languages: English and German (follows your game client).
 - **What is already applied:** armor kits and enchants on chest, legs, hands and feet, an active stone or oil on your
   weapons, a spike on your shield. Enhancements that would improve nothing are marked *no gain*.
 - **What you already have:** owned items are always listed, the group header shows your stock (bags and bank).
+- **Restock targets:** right-click a group to set how many you want to have (per character). The header shows what's
+  missing, *Only restock* hides everything that is full, and the auction house tab suggests the missing amount.
 - **Only what helps your class** (a warrior sees no mana potions or Intellect scrolls). *Show all* turns that off.
 - **Only what you can use at your level** (optionally items for the next few levels, in red).
 - Per group:

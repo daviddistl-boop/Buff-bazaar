@@ -473,6 +473,39 @@ EQUIPPED[17] = shieldLink
 EQUIPPED[5].link = "|Hitem:2000::::|h[Chest]|h"; EQUIPPED[5].enchant = nil
 EQUIPPED[7].enchant = "Reinforced (+32 Armor)"
 
+-- Ziel-Mengen: Heiltraenke 10 (3 vorhanden -> fehlt 7), Beweglichkeit 1 (keine -> fehlt 1)
+function UnitName() return "Testchar" end
+ns.SetTarget("heal", 10)
+ns.SetTarget("stat:agi", 1)
+RunTimers()
+local function Groups()
+    local m = {}
+    for _, g in ipairs(ns.BuildList().groups) do m[g.kind] = g end
+    return m
+end
+local gm = Groups()
+eq("target heal", gm.heal.target, 10)
+eq("missing heal", gm.heal.missing, 7)
+eq("entry knows missing", gm.heal.entries[1].missing, 7)
+eq("no target mana group", gm["stat:str"] and gm["stat:str"].target, nil)
+ns.S.restockOnly = true
+gm = Groups()
+eq("restock shows heal", gm.heal ~= nil, true)
+eq("restock shows agi", gm["stat:agi"] ~= nil, true)
+eq("restock hides untargeted", gm["stat:str"], nil)
+ns.SetTarget("heal", 3) -- genau so viele wie vorhanden -> voll
+gm = Groups()
+eq("restock hides full", gm.heal, nil)
+ns.S.restockOnly = false
+gm = Groups()
+eq("full group shown normally", gm.heal.missing, 0)
+ns.SetTarget("heal", 0)
+gm = Groups()
+eq("target removed", gm.heal.target, nil)
+eq("has targets", ns.HasTargets(), true)
+ns.ClearTargets()
+eq("targets cleared", ns.HasTargets(), false)
+
 -- Was man hat, steht auch ohne Preis in der Liste
 ITEMS[5634] = { name = "Free Action Potion", subClassID = 1, minLevel = 20, tooltip = { "Use: Makes you immune to Stun and Movement Impairing effects for the next 30 sec." } }
 OWNED = { [5634] = { 1, 4 } } -- 1 in den Taschen, 4 mit Bank

@@ -37,6 +37,11 @@ local function SettingsRows()
         { type = "heading", text = L["List"] },
         { type = "text", text = L["Buff Bazaar groups potions, elixirs, flasks and scrolls by their effect. ★ marks the strongest one you can use, € the best value: the lowest price per point among those with at least the share of the best effect set below."] },
         toggle(L["Show all effects"], L["Also effects that do nothing for your class."], "showAll"),
+        toggle(L["Only restock"], L["Only groups where you have less than you want (right-click a group in the list)."], "restockOnly"),
+        {
+            type = "button", label = L["Forget all targets of this character"], text = L["Forget"],
+            onClick = function() ns.ClearTargets() end,
+        },
         toggle(L["Show items without a price"], L["Items nobody sells right now (or not scanned yet)."], "showNoPrice"),
         toggle(L["Show \"Other\""], L["Water breathing, free action, swiftness …"], "showOther"),
         {

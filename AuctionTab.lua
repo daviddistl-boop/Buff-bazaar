@@ -84,6 +84,9 @@ local function DrawPane()
             .. (e.isBest and "  |cffffd100★|r" or ""),
     }
     if e.owned > 0 then lines[#lines + 1] = "|cff88bbff" .. ns.OwnedText(e) .. "|r" end
+    if e.missing and e.missing > 0 then
+        lines[#lines + 1] = "|cffff8040" .. ns.Subst(L["Group target: {n} still missing."], { n = e.missing }) .. "|r"
+    end
     if e.applyNote then lines[#lines + 1] = (e.noUse and "|cffff8040" or "|cff55ff66") .. e.applyNote .. "|r" end
     if not e.usable then lines[#lines + 1] = "|cffff5555" .. ns.Subst(L["Usable from level {n}."], { n = e.minLevel }) .. "|r" end
     pane.info:SetText(table.concat(lines, "\n"))
@@ -308,6 +311,8 @@ local function CreatePage(host, kind)
         onSelect = function(e)
             if ns.buy.state == "confirm" and ns.buy.itemID ~= e.id then ns.BuyCancel() end
             selected = e
+            -- fehlt in der Gruppe noch etwas zur Ziel-Menge, gleich diese Menge vorschlagen
+            if e.missing and e.missing > 0 and pane and pane.qty then pane.qty:SetText(tostring(e.missing)) end
             DrawPane()
         end,
         onDraw = function(e)

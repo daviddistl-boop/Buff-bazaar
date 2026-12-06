@@ -198,6 +198,7 @@ local function CreateRow(content, v)
     r:SetScript("OnLeave", GameTooltip_Hide)
     r:SetScript("OnClick", function(self, button)
         if self.group then
+            if button == "RightButton" then ns.AskTarget(self.group) return end
             ns.db.collapsed[self.group.kind] = not ns.db.collapsed[self.group.kind] or nil
             ns.Redraw()
             return
@@ -236,7 +237,14 @@ local function FillGroupRow(r, g, collapsed)
     local icon = g.best and g.best.icon or (g.entries[1] and g.entries[1].icon) or EMPTY_ICON
     r.icon:SetTexture(icon)
     local label = "|cffffd100" .. g.label .. "|r |cff999999(" .. #g.entries .. ")|r"
-    if g.owned and g.owned > 0 then
+    if g.target then
+        if (g.missing or 0) > 0 then
+            label = label .. "  |cff88bbff" .. g.owned .. "/" .. g.target .. "|r |cffff8040"
+                .. ns.Subst(L["{n} missing"], { n = g.missing }) .. "|r"
+        else
+            label = label .. "  |cff55ff66" .. ns.Subst(L["full ({n}/{t})"], { n = g.owned, t = g.target }) .. "|r"
+        end
+    elseif g.owned and g.owned > 0 then
         label = label .. "  |cff88bbff" .. ns.Subst(L["you have {n}"], { n = g.owned }) .. "|r"
     end
     if collapsed and g.best then
@@ -282,7 +290,11 @@ function ns.GroupTooltip(row)
     if g.best then GameTooltip:AddDoubleLine(L["best"], g.best.name, 1, .82, 0, 1, 1, 1) end
     if g.value then GameTooltip:AddDoubleLine(L["best value"], g.value.name, .3, 1, .4, 1, 1, 1) end
     for _, line in ipairs(g.note or {}) do GameTooltip:AddLine(line, 1, 1, 1, true) end
+    if g.target then
+        GameTooltip:AddLine(ns.Subst(L["Target: {t} – you have {n}."], { t = g.target, n = g.owned }), .6, .8, 1)
+    end
     GameTooltip:AddLine(L["Click: fold / unfold"], .5, .5, .5)
+    GameTooltip:AddLine(L["Right-click: how many you want to have"], .5, .5, .5)
     GameTooltip:Show()
 end
 
@@ -375,6 +387,9 @@ function ns.BuildView(parent, opts)
     v.all = Check(parent, L["Show all"], function() return ns.S.showAll end, function(x) ns.S.showAll = x end,
         L["Also show effects that do nothing for your class (e.g. Intellect for a warrior)."])
     v.all:SetPoint("TOPRIGHT", v.scan, "BOTTOMRIGHT", -60, -4)
+    v.restock = Check(parent, L["Only restock"], function() return ns.S.restockOnly end, function(x) ns.S.restockOnly = x end,
+        L["Only groups where you have less than you want. Right-click a group to set how many you want."])
+    v.restock:SetPoint("RIGHT", v.all, "LEFT", -96, 0)
 
     -- Spaltenkoepfe
     local head = CreateFrame("Frame", nil, parent)
@@ -424,6 +439,7 @@ function ns.DrawView(v)
     v.status:SetText(StatusText())
     v.sort:SetText(ns.S.sortMode == "value" and L["Sort: value"] or L["Sort: strongest"])
     v.all:Sync()
+    v.restock:Sync()
     if ns.scanState.running then
         v.scan:SetText(ns.Subst(L["Stop ({n})"], { n = ns.scanState.found }))
         v.scan:Enable()
@@ -480,6 +496,11 @@ function ns.DrawView(v)
             msg = L["No prices yet. Open the auction house and press \"Scan AH\" – or install Auctionator or TSM."]
         else
             msg = L["Nothing to show with the current filters."]
+            if ns.S.restockOnly and ns.HasTargets() then
+                msg = L["All stocked up! Right-click a group (with \"Only restock\" off) to set how many you want."]
+            elseif ns.S.restockOnly then
+                msg = L["No targets yet. Turn \"Only restock\" off and right-click a group to set how many you want."]
+            end
         end
         v.empty:SetText(msg)
         v.empty:Show()
@@ -501,6 +522,49 @@ function ns.IsShown()
         if v.parent:IsVisible() then return true end
     end
     return false
+end
+
+---------------------------------------------------------------------------
+-- Ziel-Menge abfragen (Rechtsklick auf eine Gruppe)
+---------------------------------------------------------------------------
+local function PopupEditBox(self) return self.editBox or self.EditBox end
+
+StaticPopupDialogs = StaticPopupDialogs or {}
+StaticPopupDialogs["BUFFBAZAAR_TARGET"] = {
+    text = "%s",
+    button1 = OKAY or "OK",
+    button2 = CANCEL or "Cancel",
+    hasEditBox = true,
+    maxLetters = 4,
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = true,
+    preferredIndex = 3,
+    OnShow = function(self, data)
+        local eb = PopupEditBox(self)
+        if eb then
+            eb:SetNumeric(true)
+            eb:SetText(data and data.target and tostring(data.target) or "")
+            eb:HighlightText()
+            eb:SetFocus()
+        end
+    end,
+    OnAccept = function(self, data)
+        local eb = PopupEditBox(self)
+        if eb and data then ns.SetTarget(data.kind, eb:GetText()) end
+    end,
+    EditBoxOnEnterPressed = function(self, data)
+        local parent = self:GetParent()
+        if data then ns.SetTarget(data.kind, self:GetText()) end
+        parent:Hide()
+    end,
+    EditBoxOnEscapePressed = function(self) self:GetParent():Hide() end,
+}
+
+function ns.AskTarget(g)
+    if not StaticPopup_Show then return end
+    local text = ns.Subst(L["How many \"{group}\" do you want to have? (0 = no target)"], { group = g.label })
+    StaticPopup_Show("BUFFBAZAAR_TARGET", text, nil, { kind = g.kind, target = g.target })
 end
 
 ---------------------------------------------------------------------------

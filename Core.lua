@@ -20,6 +20,7 @@ local DEFAULTS = {
     showNoPrice   = false,   -- auch Gegenstaende ohne Preis
     showOther     = true,    -- Gruppe "Sonstiges" (Wasseratmung, Freiheit ...)
     valueShare    = 50,      -- Preis-Tipp nur unter Gegenstaenden mit mind. X % der besten Wirkung
+    restockOnly   = false,   -- nur Gruppen zeigen, bei denen zur Ziel-Menge noch etwas fehlt
     ahTab         = true,    -- eigener Reiter "Buff Bazaar" im Auktionshaus
     ahOpenTab     = false,   -- beim Oeffnen des AH gleich diesen Reiter zeigen
     types = { potion = true, elixir = true, flask = true, scroll = true, weapon = true, shield = true, armorkit = true },
@@ -47,8 +48,39 @@ local function InitDB()
     ApplyDefaults(db.settings, DEFAULTS)
     db.collapsed = type(db.collapsed) == "table" and db.collapsed or { other = true }
     db.prices = type(db.prices) == "table" and db.prices or {}
+    db.targets = type(db.targets) == "table" and db.targets or {}
     ns.S = db.settings
     ns.db = db
+end
+
+---------------------------------------------------------------------------
+-- Ziel-Mengen je Gruppe ("Heiltraenke: 10"), je Charakter
+---------------------------------------------------------------------------
+local function CharKey()
+    return (UnitName and UnitName("player") or "?") .. "-" .. (GetRealmName and GetRealmName() or "?")
+end
+
+function ns.Target(kind)
+    local t = ns.db.targets[CharKey()]
+    return t and t[kind] or 0
+end
+
+function ns.SetTarget(kind, n)
+    n = math.max(0, math.floor(tonumber(n) or 0))
+    local key = CharKey()
+    ns.db.targets[key] = ns.db.targets[key] or {}
+    ns.db.targets[key][kind] = n > 0 and n or nil
+    ns.RequestRefresh()
+end
+
+function ns.HasTargets()
+    local t = ns.db.targets[CharKey()]
+    return t ~= nil and next(t) ~= nil
+end
+
+function ns.ClearTargets()
+    ns.db.targets[CharKey()] = nil
+    ns.RequestRefresh()
 end
 
 ---------------------------------------------------------------------------
@@ -243,10 +275,17 @@ function ns.BuildList()
                     if e.usable and (not ownedBest or e.amount > ownedBest.amount) then ownedBest = e end
                 end
             end
-            groups[#groups + 1] = {
-                kind = kind, label = ns.GroupLabel(kind), entries = entries, best = best, value = value,
-                owned = ownedTotal, ownedBest = ownedBest, note = ns.AppliedNote(kind, applied),
-            }
+            -- Ziel-Menge: wie viele fehlen noch?
+            local target = ns.Target(kind)
+            local missing = target > 0 and math.max(0, target - ownedTotal) or nil
+            for _, e in ipairs(entries) do e.missing = missing end
+            if not S.restockOnly or (missing and missing > 0) then
+                groups[#groups + 1] = {
+                    kind = kind, label = ns.GroupLabel(kind), entries = entries, best = best, value = value,
+                    owned = ownedTotal, ownedBest = ownedBest, note = ns.AppliedNote(kind, applied),
+                    target = target > 0 and target or nil, missing = missing,
+                }
+            end
         end
     end
     return { groups = groups, pending = pending, total = total }
