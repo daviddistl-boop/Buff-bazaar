@@ -117,7 +117,8 @@ end
 
 local function Plain(t)
     -- Farbcodes entfernen: klassisch |cffRRGGBB und modern |cnIQ1: / |cnNAME:
-    return (t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn[^:]*:", ""):gsub("|r", "")
+    -- geschuetzte Leerzeichen (U+00A0, z. B. "1 Stunde") wie normale behandeln
+    return ((t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn[^:]*:", ""):gsub("|r", ""):gsub("\194\160", " "))
 end
 
 ---------------------------------------------------------------------------

@@ -441,8 +441,13 @@ local function Check(arg)
     if info then
         ns.Print(string.format("%d: %s / %s = %s (%s) | %s", id, info.type, info.kind, tostring(info.amount),
             info.show, info.text))
+        ns.Print(L["Duration"] .. ": " .. (info.duration and (ns.FormatDuration(info.duration) .. " (" .. info.duration .. " s)") or "-"))
     else
         ns.Print(id .. ": " .. tostring(why))
+    end
+    -- alle Tooltip-Zeilen, so wie das Spiel sie liefert (Bytes von Sonderzeichen sichtbar)
+    for i, line in ipairs(ns.TooltipLines(id)) do
+        ns.Print("  " .. i .. ": " .. line:gsub("[\128-\255]", function(c) return "<" .. c:byte() .. ">" end))
     end
     ns.Print(L["Price"] .. ": " .. (price and ns.Money(price) or "-") .. " (" .. tostring(src) .. ")")
 end

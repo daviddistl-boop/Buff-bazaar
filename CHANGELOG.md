@@ -20,6 +20,8 @@
 - Buying commodities: the purchase is now prepared on the server directly in your click on "Buy" (some clients ignore
   it otherwise). The price check shows the total added up from the offers; "Buy" asks for the exact total, a second
   "Buy" buys.
+- `/bazaar check <item>` also shows the duration and every tooltip line as the game delivers it. Non-breaking spaces
+  in tooltip texts ("1 Stunde") are read like normal spaces.
 - `/bazaar debug` shows in the chat what the auction house answers while checking a price or buying.
 - New: "Strongest only" (on by default; checkbox above the list and in the settings): per group only the strongest
   items you can use – no level 5 scrolls at level 30. It works per duration: a weaker item that lasts longer
