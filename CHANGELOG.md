@@ -3,6 +3,7 @@
 ## 0.5.1
 - Auction house tab: the Buff Bazaar page now closes reliably when you switch to another auction house tab
   (also in clients that don't report tab clicks), and it has its own close button.
+- Duration: German tooltips with "1 Stunde" / "2 Stunden" now show their duration too.
 - License: public domain (The Unlicense) – free to use for everyone, no credit needed.
 
 ## 0.5.0

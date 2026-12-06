@@ -343,7 +343,7 @@ end
 ---------------------------------------------------------------------------
 local PERMANENT = { "permanent", "dauerhaft" }
 local UNITS = {
-    { 3600, { "(%d+)%s*hours?", "(%d+)%s*hrs?%f[%A]", "(%d+)%s*std" } },
+    { 3600, { "(%d+)%s*hours?", "(%d+)%s*hrs?%f[%A]", "(%d+)%s*std", "(%d+)%s*stunde", "(%d+)%s*h%f[%A]" } },
     { 60,   { "(%d+)%s*min" } },
     { 1,    { "(%d+)%s*sec", "(%d+)%s*sek" } },
 }
