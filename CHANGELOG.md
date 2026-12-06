@@ -14,6 +14,9 @@
   until the auction house accepts queries, asks again if nothing comes back, picks up the results itself and, if the
   server names no total, adds up the cheapest offers itself (without your own). It follows the window that is open
   (new or classic auction house).
+- Fix: buying commodities did nothing. The purchase was started right after the search, while the auction house was
+  still throttled, and was silently dropped. It now waits until the auction house is ready, retries, and never buys
+  without a total from the server.
 - `/bazaar debug` shows in the chat what the auction house answers while checking a price or buying.
 - New: "Strongest only" (on by default; checkbox above the list and in the settings): per group only the strongest
   items you can use – no level 5 scrolls at level 30. It works per duration: a weaker item that lasts longer

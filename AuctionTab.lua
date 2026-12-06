@@ -106,6 +106,9 @@ local function DrawPane()
     elseif state == "confirm" then
         local txt = ns.Subst(L["{n}x for {total}"], { n = b.stack, total = ns.Money(b.total) })
             .. "\n|cff999999" .. ns.Subst(L["{unit} each"], { unit = ns.Money(b.unit) }) .. "|r"
+        if b.kind == "commodity" and b.serverPrice == false then
+            txt = txt .. "\n|cffffd100" .. L["Price added up from the offers. The auction house is asked again before buying."] .. "|r"
+        end
         if b.kind ~= "commodity" and b.stack ~= b.qty then
             txt = txt .. "\n|cff999999" .. L["Sold as a stack – one stack per click."] .. "|r"
         end

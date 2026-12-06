@@ -42,6 +42,7 @@ local function Reset(state, message)
     buy.state = state or "idle"
     buy.message = message
     buy.total, buy.unit, buy.stack, buy.auctionID, buy.index, buy.buyout, buy.kind = nil, nil, nil, nil, nil, nil, nil
+    buy.serverPrice, buy.needStart, buy.starts, buy.localTotal, buy.localQty = nil, nil, nil, nil, nil
     Changed()
 end
 
@@ -119,7 +120,7 @@ end
 ---------------------------------------------------------------------------
 local legacyFrame = CreateFrame("Frame")
 local modernFrame = CreateFrame("Frame")
-local ModernPoll, OnCommodityResultsFwd, OnItemResultsFwd -- unten
+local ModernPoll, OnCommodityResultsFwd, OnItemResultsFwd, TryStartFwd -- unten
 
 function ns.BuyPrepare(entry, qty)
     if not entry then return end
@@ -191,12 +192,23 @@ local function OnCommodityResults(itemID)
     if n == 0 then Reset("error", L["Nobody sells this right now."]) return end
     buy.kind = "commodity"
     buy.localTotal, buy.localQty = LocalCommodityPrice(itemID, buy.qty)
-    buy.priceWait = 0
     Dbg("eigene Rechnung:", buy.localTotal, "fuer", buy.localQty)
-    local ok, err = pcall(C_AuctionHouse.StartCommoditiesPurchase, itemID, buy.qty)
-    Dbg("StartCommoditiesPurchase", ok and "ok" or tostring(err))
+    buy.needStart, buy.starts, buy.priceWait = true, 0, 0
+    TryStartFwd()
+end
+
+-- Kaufauftrag erst, wenn das Auktionshaus Anfragen annimmt – direkt nach der Suche ist es oft noch
+-- gedrosselt und verschluckt ihn stillschweigend (dann kommt weder Preis noch Bestaetigung)
+local function TryStart()
+    if buy.state ~= "pricing" or buy.kind ~= "commodity" or not buy.needStart then return end
+    if not ThrottleReady() then Dbg("Kaufauftrag wartet, AH gedrosselt …") return end
+    buy.needStart, buy.priceWait = false, 0
+    buy.starts = (buy.starts or 0) + 1
+    local ok, err = pcall(C_AuctionHouse.StartCommoditiesPurchase, buy.itemID, buy.qty)
+    Dbg("StartCommoditiesPurchase", buy.qty, ok and "ok" or tostring(err))
     if not ok and not buy.localTotal then Reset("error", L["The auction house did not accept the search."]) end
 end
+TryStartFwd = TryStart
 OnCommodityResultsFwd = OnCommodityResults
 
 local function OnCommodityPrice(unitPrice, totalPrice)
@@ -218,11 +230,18 @@ ModernPoll = function()
         local step = acc
         acc = 0
         if buy.kind == "commodity" then
+            if buy.needStart then TryStartFwd() return end
             buy.priceWait = (buy.priceWait or 0) + step
             if buy.priceWait >= 2.5 then
+                if (buy.starts or 0) < 3 then
+                    Dbg("kein Preis vom Server – Kaufauftrag noch einmal")
+                    buy.needStart = true
+                    return
+                end
                 self:SetScript("OnUpdate", nil)
                 if buy.localTotal then
-                    Dbg("kein Preis vom Server – nehme eigene Rechnung")
+                    -- nur zur Anzeige: gekauft wird erst nach einem Preis vom Server (siehe BuyConfirm)
+                    Dbg("kein Preis vom Server – zeige eigene Rechnung")
                     buy.serverPrice = false
                     Confirmable(buy.localTotal, buy.localTotal / buy.localQty, buy.localQty)
                     buy.qty = buy.localQty
@@ -299,6 +318,18 @@ function ns.BuyConfirm()
             Reset("error", L["The offer changed. Check the price again."])
             return
         end
+    end
+    if buy.kind == "commodity" and buy.serverPrice == false then
+        -- der Server hat den Kauf noch nicht vorbereitet: erst noch einmal anfragen, dann mit echtem Preis bestaetigen
+        Dbg("Kauf ohne Server-Preis – frage erneut")
+        buy.state, buy.message = "pricing", nil
+        buy.serverPrice, buy.needStart, buy.starts = nil, true, 0
+        buy.token = (buy.token or 0) + 1
+        Expire(buy.token)
+        Changed()
+        ModernPoll()
+        TryStartFwd()
+        return
     end
     buy.state = "buying" -- vor dem Aufruf: die Bestaetigung des Servers kann sofort kommen
     if buy.kind == "commodity" then
@@ -386,6 +417,7 @@ ev:SetScript("OnEvent", function(_, event, a, b)
         if buy.state == "buying" then Reset("error", L["Purchase failed."]) end
     elseif event == "AUCTION_HOUSE_THROTTLED_SYSTEM_READY" then
         if buy.state == "pricing" and buy.kind == nil and not buy.sent then SendModernSearch() end
+        if buy.state == "pricing" and buy.kind == "commodity" and buy.needStart then TryStartFwd() end
     elseif event == "ITEM_SEARCH_RESULTS_UPDATED" or event == "ITEM_SEARCH_RESULTS_ADDED" then
         OnItemResults(a)
     elseif event == "AUCTION_ITEM_LIST_UPDATE" then
