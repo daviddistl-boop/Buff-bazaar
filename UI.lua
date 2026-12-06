@@ -396,7 +396,7 @@ function ns.BuildView(parent, opts)
         L["Only groups where you have less than you want. Right-click a group to set how many you want."])
     v.restock:SetPoint("RIGHT", v.all, "LEFT", -96, 0)
     v.strong = Check(parent, L["Strongest only"], function() return ns.S.strongestOnly end, function(x) ns.S.strongestOnly = x end,
-        L["Per group only the strongest items you can use – no level 5 scrolls at level 30. Items you own stay visible."])
+        L["Per group only the strongest items you can use – no level 5 scrolls at level 30. Weaker ones that last longer stay, so do items you own."])
     v.strong:SetPoint("RIGHT", v.restock, "LEFT", -96, 0)
 
     -- Spaltenkoepfe

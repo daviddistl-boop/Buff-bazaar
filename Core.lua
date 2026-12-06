@@ -249,6 +249,36 @@ ns.TYPE_LABEL = {
 -- Liste bauen
 ---------------------------------------------------------------------------
 -- Ergebnis: { groups = { { kind, label, entries = {...}, best, value }, ... }, pending = n, total = n }
+function ns.StrongestOnly(entries)
+    -- nur die staerksten – je Dauer: weg faellt nur, was ein anderer benutzbarer Gegenstand
+    -- in Wirkung UND Dauer mindestens erreicht (und in einem davon uebertrifft).
+    -- So bleibt z. B. +8 fuer 30 Min. und +6 fuer 1 Std. stehen, +3 fuer 30 Min. nicht.
+    -- Was du hast (oder in der Post) und was erst in ein paar Leveln geht, bleibt immer stehen.
+    local function Dur(e)
+        if e.duration == -1 then return math.huge end
+        return e.duration or 0
+    end
+    local cands = {}
+    for _, e in ipairs(entries) do
+        if e.usable and not e.noUse and (e.price or e.owned > 0) then cands[#cands + 1] = e end
+    end
+    local kept = {}
+    for _, e in ipairs(entries) do
+        local dominated = false
+        if e.usable and e.owned == 0 and e.incoming == 0 then
+            for _, o in ipairs(cands) do
+                if o ~= e and o.amount >= e.amount and Dur(o) >= Dur(e)
+                    and (o.amount > e.amount or Dur(o) > Dur(e)) then
+                    dominated = true
+                    break
+                end
+            end
+        end
+        if not dominated then kept[#kept + 1] = e end
+    end
+    return kept
+end
+
 function ns.BuildList()
     local S = ns.S
     local level = UnitLevel("player") or 1
@@ -296,19 +326,7 @@ function ns.BuildList()
     for _, kind in ipairs(ns.OrderedKinds()) do
         local entries = byKind[kind]
         if entries and #entries > 0 and S.strongestOnly then
-            -- nur die staerksten: schwaechere benutzbare fallen weg; was du hast (oder in der Post) und
-            -- was erst in ein paar Leveln geht, bleibt stehen
-            local top
-            for _, e in ipairs(entries) do
-                if e.usable and not e.noUse and (e.price or e.owned > 0) and (not top or e.amount > top) then top = e.amount end
-            end
-            if top then
-                local kept = {}
-                for _, e in ipairs(entries) do
-                    if not e.usable or e.amount >= top or e.owned > 0 or e.incoming > 0 then kept[#kept + 1] = e end
-                end
-                entries = kept
-            end
+            entries = ns.StrongestOnly(entries)
         end
         if entries and #entries > 0 then
             -- beste Wirkung (benutzbar, mit Preis)

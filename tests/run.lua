@@ -409,6 +409,23 @@ for _, g in ipairs(ns.BuildList().groups) do strong[g.kind] = g end
 eq("strongest only: heal entries", #strong.heal.entries, 1)
 eq("strongest only: heal kept", strong.heal.entries[1].name, "Major Healing Potion")
 eq("strongest only: best still marked", strong.heal.best and strong.heal.best.name, "Major Healing Potion")
+-- je Dauer: schwaecher, aber laenger -> bleibt; schwaecher und nicht laenger -> weg
+do
+    local function E(name, amount, duration, owned)
+        return { name = name, amount = amount, duration = duration, usable = true, price = 100, owned = owned or 0, incoming = 0 }
+    end
+    local kept = {}
+    for _, e in ipairs(ns.StrongestOnly({
+        E("strong 30m", 8, 1800), E("long 1h", 5, 3600), E("weak 30m", 3, 1800), E("weak 30m owned", 3, 1800, 2),
+        E("short 2m", 10, 120), { name = "later", amount = 12, duration = 1800, usable = false, owned = 0, incoming = 0 },
+    })) do kept[e.name] = true end
+    eq("dur: strongest kept", kept["strong 30m"], true)
+    eq("dur: longer weaker kept", kept["long 1h"], true)
+    eq("dur: weaker same duration dropped", kept["weak 30m"], nil)
+    eq("dur: owned kept", kept["weak 30m owned"], true)
+    eq("dur: strongest short kept", kept["short 2m"], true)
+    eq("dur: higher level kept", kept["later"], true)
+end
 ns.S.strongestOnly = false
 
 local data = ns.BuildList()
