@@ -1,17 +1,32 @@
-# Baut bei jedem Git-Tag (z. B. v0.3.0) das Paket und laedt es zu CurseForge hoch.
+# Veroeffentlicht Buff Bazaar auf CurseForge.
+# Ausloeser (vom Besitzer so gewuenscht: jede neue Version auf main geht automatisch raus):
+#   * Push auf main, der BuffBazaar.toc (oder diese Datei) aendert: ist die "## Version:" neu
+#     (es gibt noch kein Tag v<Version>), legt der Workflow das Tag selbst an und veroeffentlicht.
+#     Gleiche Version wie schon veroeffentlicht -> es passiert nichts.
+#   * ein von Hand gesetztes Tag v* (wie bisher)
+#   * von Hand unter Actions -> Release -> "Run workflow"
 # Benoetigt das Repository-Secret CF_API_KEY (CurseForge -> Profil -> API Tokens)
 # und die Zeile "## X-Curse-Project-ID: <ID>" in BuffBazaar.toc.
 name: Release
 
 on:
   push:
+    branches: [main]
+    paths:
+      - "BuffBazaar.toc"
+      - ".github/workflows/release.yml"
     tags:
       - "v*"
+  workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   release:
     runs-on: ubuntu-latest
-    # noetig, damit der Packager auch ein GitHub-Release anlegen darf
+    # noetig, damit der Workflow das Tag pushen und der Packager ein GitHub-Release anlegen darf
     permissions:
       contents: write
     env:
@@ -21,4 +36,23 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+
+      - name: Tag aus der Version in BuffBazaar.toc
+        id: tag
+        if: github.ref_type != 'tag'
+        run: |
+          VER=$(sed -n 's/^## Version: *//p' BuffBazaar.toc | tr -d '\r ')
+          if [ -z "$VER" ]; then echo "Keine Version in BuffBazaar.toc"; exit 1; fi
+          if git rev-parse -q --verify "refs/tags/v$VER" >/dev/null; then
+            echo "v$VER ist schon veroeffentlicht – nichts zu tun."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "v$VER" -m "Buff Bazaar v$VER"
+          git push origin "v$VER"
+          echo "Tag v$VER angelegt."
+
       - uses: BigWigsMods/packager@v2
+        if: steps.tag.outputs.skip != 'true'

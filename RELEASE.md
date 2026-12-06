@@ -14,8 +14,9 @@
 ## Automatisch über GitHub
 1. CurseForge → Profil → *API Tokens* → Token erzeugen, auf GitHub unter
    *Settings → Secrets and variables → Actions* als `CF_API_KEY` speichern.
-2. Für jede Version: `## Version:` in `BuffBazaar.toc` erhöhen, `CHANGELOG.md` ergänzen, committen, dann
-   `git tag v0.1.0` und `git push --tags`.
+2. Für jede Version: `## Version:` in `BuffBazaar.toc` erhöhen, `CHANGELOG.md` ergänzen, committen und auf
+   `main` pushen. Der Workflow sieht die neue Version, legt das Tag `v<Version>` selbst an und lädt hoch.
+   (Ein von Hand gesetztes Tag `v*` oder *Actions → Release → Run workflow* geht auch.)
 
 ## Manuell
 `python tools/build_zip.py` → `dist/BuffBazaar-<Version>.zip` auf der Projektseite hochladen.
