@@ -34,6 +34,8 @@ Uses OneForAll's public plugin API: a page in the *3rd party plugins* tab, a set
 
 Languages: English and German.
 
+**Free to use:** the code is public domain (The Unlicense) – OneForAll and anyone else may use, change and build on it, no credit needed.
+
 ---
 
 ## Deutsch
@@ -61,3 +63,5 @@ Ein Reiter **Buff Bazaar** unten im Auktionshaus: Gegenstand wählen, Menge eins
 Nutzt die öffentliche Plugin-Schnittstelle von OneForAll: eine Seite im Tab *3rd party plugins*, eine Einstellungsseite im OneForAll-Look und ein Element für die Infoleiste. Über die Alchemie-Rezepte von OneForAll kommen neue WoW-Forever-Tränke automatisch dazu. Ohne OneForAll öffnet `/bazaar` ein eigenes Fenster.
 
 Sprachen: Englisch und Deutsch.
+
+**Frei verwendbar:** Der Code ist gemeinfrei (The Unlicense) – OneForAll und alle anderen dürfen ihn verwenden, ändern und darauf aufbauen, ohne Namensnennung.

@@ -9,7 +9,7 @@
    - Auktionshaus öffnen → „AH scannen“ → Liste füllt sich
    - `/bazaar check <Link>` für ein paar Tränke und Rollen: stimmen Wirkung und Zahl?
 3. **CurseForge-Projekt anlegen** (Kategorie Auction & Economy), optionale Abhängigkeit OneForAll - Forever,
-   Lizenz MIT, Projektbild `assets/logo-400.png`, Beschreibung aus `CURSEFORGE.md`. Die **Projekt-ID** in `BuffBazaar.toc` eintragen: `## X-Curse-Project-ID: 123456`
+   Lizenz The Unlicense (falls nicht in der Liste: Public Domain), Projektbild `assets/logo-400.png`, Beschreibung aus `CURSEFORGE.md`. Die **Projekt-ID** in `BuffBazaar.toc` eintragen: `## X-Curse-Project-ID: 123456`
 
 ## Automatisch über GitHub
 1. CurseForge → Profil → *API Tokens* → Token erzeugen, auf GitHub unter

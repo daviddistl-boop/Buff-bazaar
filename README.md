@@ -68,3 +68,8 @@ Uses only the public `OneForAll_API` (version 1, see [docs/OneForAll_API.md](doc
 - `lua5.1 tests/run.lua` – tests outside the game (effect parsing in English and German, list, OneForAll registration, scan)
 - `python tools/build_zip.py` – builds `dist/BuffBazaar-<version>.zip`
 - Release: see [RELEASE.md](RELEASE.md)
+
+## License
+Public domain ([The Unlicense](LICENSE)): use, change, copy or build on the code however you like –
+also in OneForAll or any other addon, no credit needed.
+(Exception: `docs/OneForAll_API.md` is OneForAll's own documentation, included for reference.)
