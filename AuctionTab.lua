@@ -128,7 +128,7 @@ ns.OnBuyChanged = DrawPane
 
 local function BuildPane(parent)
     pane = CreateFrame("Frame", nil, parent)
-    pane:SetPoint("TOPRIGHT", -6, -6)
+    pane:SetPoint("TOPRIGHT", -6, -28)
     pane:SetPoint("BOTTOMRIGHT", -6, 6)
     pane:SetWidth(PANE_W)
     local bg = pane:CreateTexture(nil, "BACKGROUND")
@@ -260,7 +260,21 @@ local function CreateTab(host, kind)
     SetTabSelected(tab, false)
     tab:Show()
     for _, t in ipairs(tabs) do
-        if t.HookScript then t:HookScript("OnClick", function() ns.ShowAuctionTab(false) end) end
+        if t.HookScript then
+            t:HookScript("OnClick", function() ns.ShowAuctionTab(false) end)
+            t:HookScript("OnMouseDown", function() ns.ShowAuctionTab(false) end)
+        end
+    end
+    -- Zusaetzlich auf jeden Reiterwechsel des Auktionshauses hoeren (nicht jeder Client meldet Klicks
+    -- auf seine Reiter ueber OnClick): Blizzard ruft dabei immer eine dieser Funktionen auf
+    local function Away() if page and page:IsShown() then ns.ShowAuctionTab(false) end end
+    if hooksecurefunc then
+        pcall(hooksecurefunc, "PanelTemplates_SetTab", function(frame) if frame == host then Away() end end)
+        if _G.AuctionFrameTab_OnClick then pcall(hooksecurefunc, "AuctionFrameTab_OnClick", Away) end
+        if type(host.SetDisplayMode) == "function" then pcall(hooksecurefunc, host, "SetDisplayMode", Away) end
+        if type(host.TabSystem) == "table" and type(host.TabSystem.SetTab) == "function" then
+            pcall(hooksecurefunc, host.TabSystem, "SetTab", Away)
+        end
     end
 end
 
@@ -279,6 +293,12 @@ local function CreatePage(host, kind)
     bg:SetAllPoints()
     bg:SetColorTexture(0.045, 0.045, 0.06, 0.98)
     page:Hide()
+
+    -- Schliessen-Knopf: zurueck zur Seite des Auktionshauses, die vorher offen war
+    local close = CreateFrame("Button", nil, page, "UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT", page, "TOPRIGHT", 2, 2)
+    close:SetFrameLevel((page:GetFrameLevel() or 1) + 10)
+    close:SetScript("OnClick", function() ns.ShowAuctionTab(false) end)
 
     local listFrame = CreateFrame("Frame", nil, page)
     listFrame:SetPoint("TOPLEFT", 0, 0)

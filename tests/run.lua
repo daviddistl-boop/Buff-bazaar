@@ -53,6 +53,13 @@ function CreateFrame(kind, name, parent, template)
 end
 
 UIParent = Mock()
+function PanelTemplates_SetTab() end
+function hooksecurefunc(a, b, c)
+    local t, name, fn = _G, a, b
+    if type(a) == "table" then t, name, fn = a, b, c end
+    local orig = t[name]
+    t[name] = function(...) local r = { orig(...) } fn(...) return unpack(r) end
+end
 GameTooltip = Mock()
 GameTooltip_Hide = function() end
 UISpecialFrames = {}
@@ -621,6 +628,12 @@ eq("cancel state", ns.buy.state, "idle")
 -- Blizzard-Reiter blendet unsere Seite aus
 tab1.scripts.OnClick()
 eq("blizzard tab hides page", BuffBazaarAHPage.shown, false)
+
+-- auch ohne Klick-Skript: Reiterwechsel ueber PanelTemplates_SetTab
+BuffBazaarAHTab.scripts.OnClick()
+eq("page shown again", BuffBazaarAHPage.shown, true)
+PanelTemplates_SetTab(AuctionHouseFrame, 2)
+eq("tab change hides page", BuffBazaarAHPage.shown, false)
 
 -- Slash-Befehle
 SlashCmdList.BUFFBAZAAR("check 13446")

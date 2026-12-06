@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.1
+- Auction house tab: the Buff Bazaar page now closes reliably when you switch to another auction house tab
+  (also in clients that don't report tab clicks), and it has its own close button.
+- License: public domain (The Unlicense) – free to use for everyone, no credit needed.
+
 ## 0.5.0
 - New name: **Buff Bazaar** (formerly Potion Picker) – it covers much more than potions now.
   - Folder `BuffBazaar`, commands `/bazaar` and `/buffbazaar`, auction house tab "Buff Bazaar".
