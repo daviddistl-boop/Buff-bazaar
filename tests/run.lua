@@ -826,29 +826,25 @@ do
     answered = true
     RunOnUpdates() RunOnUpdates() RunOnUpdates()
     eq("results picked up by polling", ns.buy.kind, "commodity")
-    eq("purchase started", started, 1)
-    for _ = 1, 90 do RunOnUpdates() end -- ohne Preis vom Server: Kaufauftrag bis zu 3-mal
-    eq("purchase start retried", started, 3)
-    -- eigene Rechnung: 2 x 3000 (1 eigenes ausgenommen) + 3 x 3500 = 16500
+    -- eigene Rechnung: 2 x 3000 (1 eigenes ausgenommen) + 3 x 3500 = 16500, Kauf noch nicht beim Server
     eq("local price shown", ns.buy.state .. "/" .. tostring(ns.buy.total), "confirm/16500")
-    -- Kaufen ohne Server-Preis kauft nicht, sondern fragt erst erneut
+    eq("no background start", started, 0)
+    -- Klick auf Kaufen: bereitet den Kauf beim Server vor (im Klick), kauft aber noch nicht
     local confirmed = 0
     local savedConfirm = C_AuctionHouse.ConfirmCommoditiesPurchase
     C_AuctionHouse.ConfirmCommoditiesPurchase = function() confirmed = confirmed + 1 end
     ns.BuyConfirm()
+    eq("click starts purchase", started, 1)
     eq("no blind purchase", confirmed .. "/" .. ns.buy.state, "0/pricing")
-    eq("asks again", started, 4)
-    -- gedrosselt: Kaufauftrag wartet auf AUCTION_HOUSE_THROTTLED_SYSTEM_READY
-    local ready = false
-    C_AuctionHouse.IsThrottledMessageSystemReady = function() return ready end
+    for _ = 1, 60 do RunOnUpdates() end -- Server schweigt
+    eq("gives up with hint", ns.buy.state, "error")
+    -- Server antwortet auf den Klick: echter Preis, dann kauft der naechste Klick
     C_AuctionHouse.StartCommoditiesPurchase = function(_, q) started = started + 1 Fire("COMMODITY_PRICE_UPDATED", 3300, 3300 * q) end
-    ns.buy.needStart = true
-    RunOnUpdates() RunOnUpdates()
-    eq("start waits while throttled", started, 4)
-    ready = true
-    Fire("AUCTION_HOUSE_THROTTLED_SYSTEM_READY")
-    eq("start after ready", started, 5)
-    eq("server price now", ns.buy.state .. "/" .. tostring(ns.buy.serverPrice), "confirm/true")
+    ns.BuyPrepare({ id = 13446, name = "Major Healing Potion", price = 3000 }, 5)
+    for _ = 1, 3 do RunOnUpdates() end
+    eq("local again", tostring(ns.buy.serverPrice), "false")
+    ns.BuyConfirm()
+    eq("server price now", ns.buy.state .. "/" .. tostring(ns.buy.serverPrice) .. "/" .. tostring(ns.buy.total), "confirm/true/16500")
     ns.BuyConfirm()
     eq("bought with server price", confirmed, 1)
     C_AuctionHouse.IsThrottledMessageSystemReady = nil

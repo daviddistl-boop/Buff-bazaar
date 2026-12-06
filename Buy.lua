@@ -193,6 +193,14 @@ local function OnCommodityResults(itemID)
     buy.kind = "commodity"
     buy.localTotal, buy.localQty = LocalCommodityPrice(itemID, buy.qty)
     Dbg("eigene Rechnung:", buy.localTotal, "fuer", buy.localQty)
+    if buy.localTotal then
+        -- Preis aus den Angeboten zeigen; den Kauf bereitet erst der Klick auf "Kaufen" beim Server vor
+        -- (manche Clients nehmen StartCommoditiesPurchase nur aus einem Mausklick an)
+        buy.serverPrice = false
+        Confirmable(buy.localTotal, buy.localTotal / buy.localQty, buy.localQty)
+        buy.qty = buy.localQty
+        return
+    end
     buy.needStart, buy.starts, buy.priceWait = true, 0, 0
     TryStartFwd()
 end
@@ -232,7 +240,13 @@ ModernPoll = function()
         if buy.kind == "commodity" then
             if buy.needStart then TryStartFwd() return end
             buy.priceWait = (buy.priceWait or 0) + step
-            if buy.priceWait >= 2.5 then
+            if buy.clickStarted and buy.priceWait >= 5 then
+                self:SetScript("OnUpdate", nil)
+                Dbg("auch nach dem Klick kein Preis vom Server")
+                Reset("error", L["The auction house did not prepare the purchase. Use \"Show in auction house\" and buy there."])
+                return
+            end
+            if not buy.clickStarted and buy.priceWait >= 2.5 then
                 if (buy.starts or 0) < 3 then
                     Dbg("kein Preis vom Server – Kaufauftrag noch einmal")
                     buy.needStart = true
@@ -321,14 +335,15 @@ function ns.BuyConfirm()
     end
     if buy.kind == "commodity" and buy.serverPrice == false then
         -- der Server hat den Kauf noch nicht vorbereitet: erst noch einmal anfragen, dann mit echtem Preis bestaetigen
-        Dbg("Kauf ohne Server-Preis – frage erneut")
+        -- direkt hier im Klick, nicht spaeter aus einem Zeitgeber
         buy.state, buy.message = "pricing", nil
-        buy.serverPrice, buy.needStart, buy.starts = nil, true, 0
+        buy.serverPrice, buy.needStart, buy.starts, buy.priceWait, buy.clickStarted = nil, false, 1, 0, true
         buy.token = (buy.token or 0) + 1
         Expire(buy.token)
+        local okStart, errStart = pcall(C_AuctionHouse.StartCommoditiesPurchase, buy.itemID, buy.qty)
+        Dbg("Klick: StartCommoditiesPurchase", buy.qty, okStart and "ok" or tostring(errStart))
         Changed()
         ModernPoll()
-        TryStartFwd()
         return
     end
     buy.state = "buying" -- vor dem Aufruf: die Bestaetigung des Servers kann sofort kommen
@@ -384,7 +399,8 @@ for _, e in ipairs({ "COMMODITY_SEARCH_RESULTS_UPDATED", "COMMODITY_PRICE_UPDATE
     "AUCTION_ITEM_LIST_UPDATE", "AUCTION_HOUSE_CLOSED", "AUCTION_HOUSE_PURCHASE_COMPLETED",
     "UI_ERROR_MESSAGE", "AUCTION_HOUSE_SHOW_ERROR", "COMMODITY_SEARCH_RESULTS_ADDED", "ITEM_SEARCH_RESULTS_ADDED",
     "AUCTION_HOUSE_THROTTLED_SYSTEM_READY" }) do
-    pcall(ev.RegisterEvent, ev, e)
+    local okReg = pcall(ev.RegisterEvent, ev, e)
+    if not okReg then ns.unknownEvents = (ns.unknownEvents or "") .. " " .. e end
 end
 ev:SetScript("OnEvent", function(_, event, a, b)
     if ns.debugAH and buy.state ~= "idle" then Dbg(event, type(a) == "table" and ("itemID " .. tostring(a.itemID)) or a, b) end

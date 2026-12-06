@@ -232,4 +232,6 @@ if LOCALE == "deDE" then
     L["No level 5 scrolls at level 30: per group only the strongest – for each duration."] = "Keine Level-5-Rollen mit Level 30: je Gruppe nur die stärksten – für jede Dauer."
     L["No confirmation from the auction house. Check your mailbox before buying again."] = "Keine Bestätigung vom Auktionshaus. Schau in den Briefkasten, bevor du noch einmal kaufst."
     L["Price added up from the offers. The auction house is asked again before buying."] = "Preis aus den Angeboten berechnet. Vor dem Kauf wird das Auktionshaus noch einmal gefragt."
+    L["Price added up from the offers. \"Buy\" asks the auction house for the exact total first – then click \"Buy\" once more."] = "Preis aus den Angeboten berechnet. „Kaufen“ fragt das Auktionshaus erst nach dem genauen Gesamtpreis – danach noch einmal „Kaufen“ klicken."
+    L["The auction house did not prepare the purchase. Use \"Show in auction house\" and buy there."] = "Das Auktionshaus hat den Kauf nicht vorbereitet. Nutze „Im Auktionshaus zeigen“ und kaufe dort."
 end

@@ -493,6 +493,7 @@ SlashCmdList.BUFFBAZAAR = function(msg)
     elseif cmd == "debug" then
         ns.debugAH = not ns.debugAH
         ns.Print(ns.debugAH and "Debug: AH-Ereignisse werden im Chat gezeigt (/bazaar debug = aus)." or "Debug aus.")
+        if ns.debugAH and ns.unknownEvents then ns.Print("Debug: unbekannte Ereignisse:" .. ns.unknownEvents) end
     elseif cmd == "help" then
         ns.Print("/bazaar – " .. L["open the list"])
         ns.Print("/bazaar scan – " .. L["scan the auction house (it must be open)"])

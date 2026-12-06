@@ -17,6 +17,9 @@
 - Fix: buying commodities did nothing. The purchase was started right after the search, while the auction house was
   still throttled, and was silently dropped. It now waits until the auction house is ready, retries, and never buys
   without a total from the server.
+- Buying commodities: the purchase is now prepared on the server directly in your click on "Buy" (some clients ignore
+  it otherwise). The price check shows the total added up from the offers; "Buy" asks for the exact total, a second
+  "Buy" buys.
 - `/bazaar debug` shows in the chat what the auction house answers while checking a price or buying.
 - New: "Strongest only" (on by default; checkbox above the list and in the settings): per group only the strongest
   items you can use – no level 5 scrolls at level 30. It works per duration: a weaker item that lasts longer
