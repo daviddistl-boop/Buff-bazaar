@@ -40,19 +40,35 @@ jobs:
       - name: Tag aus der Version in BuffBazaar.toc
         id: tag
         if: github.ref_type != 'tag'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VER=$(sed -n 's/^## Version: *//p' BuffBazaar.toc | tr -d '\r ')
           if [ -z "$VER" ]; then echo "Keine Version in BuffBazaar.toc"; exit 1; fi
-          if git rev-parse -q --verify "refs/tags/v$VER" >/dev/null; then
+          # veroeffentlicht = es gibt schon das GitHub-Release, das der Packager anlegt
+          if gh release view "v$VER" >/dev/null 2>&1; then
             echo "v$VER ist schon veroeffentlicht – nichts zu tun."
             echo "skip=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "v$VER" -m "Buff Bazaar v$VER"
-          git push origin "v$VER"
-          echo "Tag v$VER angelegt."
+          if git rev-parse -q --verify "refs/tags/v$VER" >/dev/null; then
+            if [ "$(git rev-list -n 1 "v$VER")" != "$(git rev-parse HEAD)" ]; then
+              echo "Tag v$VER zeigt auf einen anderen Stand – bitte die Version in BuffBazaar.toc erhoehen."
+              exit 1
+            fi
+            echo "Tag v$VER gibt es schon, Paket fehlt noch – wird nachgeholt."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "v$VER" -m "Buff Bazaar v$VER"
+            git push origin "v$VER"
+            echo "Tag v$VER angelegt."
+          fi
 
-      - uses: BigWigsMods/packager@v2
+      # Packager-Skript direkt: die fertige Action packt bei einem Push auf einen Branch nichts,
+      # sobald dort ein Tag liegt (sie wartet auf einen eigenen Tag-Lauf, den GitHub hier nicht startet).
+      - name: Paket bauen und zu CurseForge hochladen
         if: steps.tag.outputs.skip != 'true'
+        run: |
+          curl -sSfL https://raw.githubusercontent.com/BigWigsMods/packager/v2/release.sh -o "$RUNNER_TEMP/release.sh"
+          GITHUB_EVENT_NAME=workflow_dispatch bash "$RUNNER_TEMP/release.sh"
