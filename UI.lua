@@ -265,12 +265,12 @@ local function FillGroupRow(r, g, collapsed)
 end
 
 -- Hinweiszeile unter der Gruppe (was ist schon angebracht?)
-local function FillInfoRow(r, text)
+local function FillInfoRow(r, text, prefix)
     r.group, r.entry = nil, nil
     r.bg:SetColorTexture(0.25, 0.18, 0.40, 0.18)
     r.toggle:SetText("")
     r.icon:SetTexture(nil)
-    r.name:SetText("|cffbbbbbb" .. L["Applied:"] .. "|r " .. text)
+    r.name:SetText((prefix or ("|cffbbbbbb" .. L["Applied:"] .. "|r ")) .. text)
     r.own:SetText("")
     r.lvl:SetText("")
     r.dur:SetText("")
@@ -357,7 +357,7 @@ function ns.BuildView(parent, opts)
     local v = { parent = parent, rows = {}, opts = opts or {} }
 
     v.title = Text(parent, "GameFontNormalLarge")
-    v.title:SetPoint("TOPLEFT", 12, -10)
+    v.title:SetPoint("TOPLEFT", (v.opts.titleX or 12), -10)
     v.title:SetText(L["Buffs & enhancements"])
 
     v.status = Text(parent, "GameFontHighlightSmall")
@@ -411,7 +411,16 @@ function ns.BuildView(parent, opts)
     H(L["Own"], COL.own, hLvl, "LEFT")
     local hName = Text(head, "GameFontDisableSmall")
     hName:SetPoint("LEFT", 44, 0)
-    hName:SetText(L["Item"] .. "   |cffffd100★|r " .. L["best"] .. "   |cff55ff66€|r " .. L["best value"])
+    hName:SetText(L["Item"])
+    -- Legende als Tooltip, damit sie die Spalten nicht ueberdeckt
+    head:EnableMouse(true)
+    head:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine("|cffffd100★|r " .. L["best"], 1, 1, 1)
+        GameTooltip:AddLine("|cff55ff66€|r " .. L["best value"], 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    head:SetScript("OnLeave", GameTooltip_Hide)
 
     -- Liste
     local sf = CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate")
@@ -449,6 +458,9 @@ function ns.DrawView(v)
     end
 
     local data = ns.BuildList()
+    if data.hidden > 0 then
+        v.status:SetText(v.status:GetText() .. "  ·  |cff55ff66" .. ns.Subst(L["{n} stocked up (hidden)"], { n = data.hidden }) .. "|r")
+    end
     local width = v.sf:GetWidth()
     if width and width > 0 then v.content:SetWidth(width) end
     local y, n, odd = 0, 0, false
@@ -478,13 +490,21 @@ function ns.DrawView(v)
         end
         y = y + 4
     end
+    -- ausgeblendete volle Gruppen am Ende kurz nennen
+    if data.hidden > 0 and #data.groups > 0 then
+        local names = {}
+        for _, g in ipairs(data.stock) do
+            if g.missing == 0 then names[#names + 1] = g.label .. " " .. g.owned .. "/" .. g.target end
+        end
+        FillInfoRow(NextRow(), table.concat(names, ", "), "|cff55ff66" .. L["Stocked up:"] .. "|r ")
+    end
     for i = n + 1, #v.rows do v.rows[i]:Hide() end
     if v.opts.onDraw then
         local sel
         for _, g in ipairs(data.groups) do
             for _, e in ipairs(g.entries) do if e.id == v.selected then sel = e end end
         end
-        v.opts.onDraw(sel)
+        v.opts.onDraw(sel, data)
     end
     v.content:SetHeight(math.max(y, 10))
 
@@ -496,7 +516,9 @@ function ns.DrawView(v)
             msg = L["No prices yet. Open the auction house and press \"Scan AH\" – or install Auctionator or TSM."]
         else
             msg = L["Nothing to show with the current filters."]
-            if ns.S.restockOnly and ns.HasTargets() then
+            if data.hidden > 0 then
+                msg = L["All stocked up! A group comes back as soon as something is missing. Change the amounts under \"Stock\" in the auction house tab."]
+            elseif ns.S.restockOnly and ns.HasTargets() then
                 msg = L["All stocked up! Right-click a group (with \"Only restock\" off) to set how many you want."]
             elseif ns.S.restockOnly then
                 msg = L["No targets yet. Turn \"Only restock\" off and right-click a group to set how many you want."]

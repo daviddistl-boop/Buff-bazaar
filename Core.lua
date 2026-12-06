@@ -21,6 +21,7 @@ local DEFAULTS = {
     showOther     = true,    -- Gruppe "Sonstiges" (Wasseratmung, Freiheit ...)
     valueShare    = 50,      -- Preis-Tipp nur unter Gegenstaenden mit mind. X % der besten Wirkung
     restockOnly   = false,   -- nur Gruppen zeigen, bei denen zur Ziel-Menge noch etwas fehlt
+    hideStocked   = true,    -- Gruppen ausblenden, deren Ziel-Menge erreicht ist (bis wieder etwas fehlt)
     ahTab         = true,    -- eigener Reiter "Buff Bazaar" im Auktionshaus
     ahOpenTab     = false,   -- beim Oeffnen des AH gleich diesen Reiter zeigen
     types = { potion = true, elixir = true, flask = true, scroll = true, weapon = true, shield = true, armorkit = true },
@@ -230,7 +231,7 @@ function ns.BuildList()
         end
     end
 
-    local groups = {}
+    local groups, stock, hidden = {}, {}, 0
     local share = (S.valueShare or 50) / 100
     for _, kind in ipairs(ns.OrderedKinds()) do
         local entries = byKind[kind]
@@ -279,16 +280,24 @@ function ns.BuildList()
             local target = ns.Target(kind)
             local missing = target > 0 and math.max(0, target - ownedTotal) or nil
             for _, e in ipairs(entries) do e.missing = missing end
-            if not S.restockOnly or (missing and missing > 0) then
-                groups[#groups + 1] = {
-                    kind = kind, label = ns.GroupLabel(kind), entries = entries, best = best, value = value,
-                    owned = ownedTotal, ownedBest = ownedBest, note = ns.AppliedNote(kind, applied),
-                    target = target > 0 and target or nil, missing = missing,
-                }
+            local g = {
+                kind = kind, label = ns.GroupLabel(kind), entries = entries, best = best, value = value,
+                owned = ownedTotal, ownedBest = ownedBest, note = ns.AppliedNote(kind, applied),
+                target = target > 0 and target or nil, missing = missing,
+            }
+            stock[#stock + 1] = g
+            local full = missing ~= nil and missing == 0
+            if S.restockOnly and not (missing and missing > 0) then
+                hidden = hidden + (full and 1 or 0)
+            elseif full and S.hideStocked then
+                hidden = hidden + 1
+            else
+                groups[#groups + 1] = g
             end
         end
     end
-    return { groups = groups, pending = pending, total = total }
+    -- stock: alle Gruppen (auch ausgeblendete) fuer die Vorrat-Ansicht; hidden: wegen voller Ziel-Menge ausgeblendet
+    return { groups = groups, stock = stock, hidden = hidden, pending = pending, total = total }
 end
 
 ---------------------------------------------------------------------------

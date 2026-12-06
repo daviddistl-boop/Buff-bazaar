@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0
+- Auction house tab: the right side has two small tabs, "Buy" and "Stock". "Stock" lists every group with what you
+  have and a box for how many you want – open until you pick an item, so everyone sees it right away.
+- Groups that are stocked up are hidden until something is missing again (setting "Hide groups that are stocked up").
+  The status line and the end of the list show which groups are full.
+- The title in the auction house tab is no longer covered by the portrait; the ★/€ legend moved into the tooltip of
+  the column header so it no longer overlaps the columns.
+
 ## 0.6.0
 - New: target amounts per group. Right-click a group (e.g. "Healing potions") and enter how many you want to have.
   The header shows "3/10 – 7 missing" or "full".

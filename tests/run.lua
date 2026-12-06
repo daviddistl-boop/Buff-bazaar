@@ -498,7 +498,19 @@ gm = Groups()
 eq("restock hides full", gm.heal, nil)
 ns.S.restockOnly = false
 gm = Groups()
-eq("full group shown normally", gm.heal.missing, 0)
+eq("full group hidden by default", gm.heal, nil)
+local full = ns.BuildList()
+eq("hidden count", full.hidden, 1)
+local inStock
+for _, g in ipairs(full.stock) do if g.kind == "heal" then inStock = g end end
+eq("full group still in stock list", inStock and inStock.missing, 0)
+ns.S.hideStocked = false
+gm = Groups()
+eq("full group shown when not hiding", gm.heal.missing, 0)
+ns.S.hideStocked = true
+ns.SetTarget("heal", 4) -- wieder etwas zu wenig -> Gruppe kommt zurueck
+gm = Groups()
+eq("group back when missing", gm.heal and gm.heal.missing, 1)
 ns.SetTarget("heal", 0)
 gm = Groups()
 eq("target removed", gm.heal.target, nil)
@@ -630,6 +642,19 @@ eq("page hidden", BuffBazaarAHPage.shown, false)
 BuffBazaarAHTab.scripts.OnClick()
 RunTimers()
 eq("page shown", BuffBazaarAHPage.shown, true)
+
+-- Vorrat-Bereich: ist offen, solange nichts gewaehlt ist, und speichert Ziel-Mengen
+local P = ns.AuctionPane()
+eq("stock mode first", P.mode, "stock")
+ns.RequestRefresh() RunTimers()
+local row1 = P.stockArea.rows[1]
+eq("stock rows drawn", row1 ~= nil and row1.box.kind ~= nil, true)
+row1.box:SetText("4")
+row1.box.scripts.OnEditFocusLost(row1.box)
+eq("stock box saves target", ns.Target(row1.box.kind), 4)
+ns.SetTarget(row1.box.kind, 0)
+P.buyTab.scripts.OnClick()
+eq("buy mode", P.mode, "buy")
 
 -- Massenware: Preis pruefen, dann kaufen
 local heal = { id = 13446, name = "Major Healing Potion", price = 25000 }

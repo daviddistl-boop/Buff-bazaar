@@ -20,7 +20,9 @@ Languages: English and German (follows your game client).
   weapons, a spike on your shield. Enhancements that would improve nothing are marked *no gain*.
 - **What you already have:** owned items are always listed, the group header shows your stock (bags and bank).
 - **Restock targets:** right-click a group to set how many you want to have (per character). The header shows what's
-  missing, *Only restock* hides everything that is full, and the auction house tab suggests the missing amount.
+  missing. Groups that are full are hidden until something is missing again; *Only restock* also hides groups without a
+  target. In the auction house tab, the **Stock** page on the right lists every group with a box for the amount, and
+  picking an item suggests the missing amount.
 - **Only what helps your class** (a warrior sees no mana potions or Intellect scrolls). *Show all* turns that off.
 - **Only what you can use at your level** (optionally items for the next few levels, in red).
 - Per group:

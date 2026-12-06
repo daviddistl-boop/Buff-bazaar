@@ -129,6 +129,116 @@ local function DrawPane()
 end
 ns.OnBuyChanged = DrawPane
 
+local SetMode, BuildStock
+
+---------------------------------------------------------------------------
+-- Vorrat: Mindestmenge je Gruppe
+---------------------------------------------------------------------------
+local STOCK_ROW = 22
+
+local function TargetBox(parent)
+    local eb = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
+    eb:SetSize(36, 18)
+    eb:SetAutoFocus(false)
+    eb:SetNumeric(true)
+    eb:SetMaxLetters(3)
+    eb:SetJustifyH("CENTER")
+    local function Save(self)
+        if self.kind then ns.SetTarget(self.kind, self:GetText()) end
+    end
+    eb:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    eb:SetScript("OnEscapePressed", function(self) self.kind = nil self:ClearFocus() ns.RequestRefresh() end)
+    eb:SetScript("OnEditFocusLost", Save)
+    eb:SetScript("OnTabPressed", function(self) self:ClearFocus() end)
+    return eb
+end
+
+local function StockRow(parent, i)
+    local r = CreateFrame("Frame", nil, parent)
+    r:SetHeight(STOCK_ROW)
+    r:SetPoint("TOPLEFT", 0, -(i - 1) * STOCK_ROW)
+    r:SetPoint("RIGHT", parent, "RIGHT", 0, 0)
+    r.bg = r:CreateTexture(nil, "BACKGROUND")
+    r.bg:SetAllPoints()
+    r.box = TargetBox(r)
+    r.box:SetPoint("RIGHT", -4, 0)
+    r.own = Text(r, "GameFontHighlightSmall", "RIGHT")
+    r.own:SetWidth(46)
+    r.own:SetPoint("RIGHT", r.box, "LEFT", -8, 0)
+    r.name = Text(r, "GameFontHighlightSmall")
+    r.name:SetPoint("LEFT", 4, 0)
+    r.name:SetPoint("RIGHT", r.own, "LEFT", -4, 0)
+    r.name:SetWordWrap(false)
+    return r
+end
+
+BuildStock = function(pane)
+    local st = CreateFrame("Frame", nil, pane)
+    st:SetPoint("TOPLEFT", 0, -30)
+    st:SetPoint("BOTTOMRIGHT", 0, 30)
+    pane.stockArea = st
+
+    st.help = Text(st, "GameFontHighlightSmall")
+    st.help:SetPoint("TOPLEFT", 10, -4)
+    st.help:SetPoint("RIGHT", -8, 0)
+    st.help:SetSpacing(2)
+    st.help:SetText(L["How many do you want of each group? Full groups are hidden in the list until something is missing again. Empty or 0 = no target."])
+
+    local cw = PANE_W - 34 -- Breite der Zeilen (Platz fuer die Scrollleiste)
+    local sf = CreateFrame("ScrollFrame", nil, st, "UIPanelScrollFrameTemplate")
+    sf:SetPoint("TOPLEFT", st.help, "BOTTOMLEFT", -4, -24)
+    sf:SetPoint("BOTTOMRIGHT", -26, 4)
+    local content = CreateFrame("Frame", nil, sf)
+    content:SetSize(cw, 10)
+
+    -- Spaltenkoepfe ueber "hast" und dem Eingabefeld
+    local hOwn = Text(st, "GameFontDisableSmall", "RIGHT")
+    hOwn:SetPoint("BOTTOMRIGHT", sf, "TOPLEFT", cw - 48, 3)
+    hOwn:SetText(L["have"])
+    local hT = Text(st, "GameFontDisableSmall", "CENTER")
+    hT:SetPoint("BOTTOM", sf, "TOPLEFT", cw - 22, 3)
+    hT:SetText(L["want"])
+    local hName = Text(st, "GameFontDisableSmall")
+    hName:SetPoint("BOTTOMLEFT", sf, "TOPLEFT", 4, 3)
+    hName:SetText(L["Group"])
+    sf:SetScrollChild(content)
+    st.content, st.rows = content, {}
+end
+
+local function DrawStock(data)
+    local st = pane and pane.stockArea
+    if not st or not data or not data.stock then return end
+    local n = 0
+    for _, g in ipairs(data.stock) do
+        n = n + 1
+        local r = st.rows[n] or StockRow(st.content, n)
+        st.rows[n] = r
+        r:Show()
+        if n % 2 == 0 then r.bg:SetColorTexture(1, 1, 1, 0.03) else r.bg:SetColorTexture(0, 0, 0, 0) end
+        local color = "|cffffffff"
+        if g.missing and g.missing > 0 then color = "|cffff8040"
+        elseif g.missing == 0 then color = "|cff55ff66" end
+        r.name:SetText(color .. g.label .. "|r")
+        r.own:SetText(g.target and (color .. g.owned .. "/" .. g.target .. "|r") or tostring(g.owned))
+        r.box.kind = g.kind
+        -- nicht ueberschreiben, waehrend jemand tippt
+        if not (r.box.HasFocus and r.box:HasFocus()) then r.box:SetText(g.target and tostring(g.target) or "") end
+    end
+    for i = n + 1, #st.rows do st.rows[i]:Hide() st.rows[i].box.kind = nil end
+    st.content:SetHeight(math.max(10, n * STOCK_ROW))
+end
+
+local function SetModeImpl(mode)
+    pane.mode = mode
+    local stock = mode == "stock"
+    if stock then pane.buyArea:Hide() pane.stockArea:Show() else pane.stockArea:Hide() pane.buyArea:Show() end
+    pane.buyTab:SetEnabled(stock)
+    pane.stockTab:SetEnabled(not stock)
+    DrawPane()
+    if stock and view then ns.RequestRefresh() end
+end
+SetMode = SetModeImpl
+
 local function BuildPane(parent)
     pane = CreateFrame("Frame", nil, parent)
     pane:SetPoint("TOPRIGHT", -6, -28)
@@ -138,23 +248,37 @@ local function BuildPane(parent)
     bg:SetAllPoints()
     bg:SetColorTexture(1, 1, 1, 0.04)
 
-    pane.icon = pane:CreateTexture(nil, "ARTWORK")
+    -- zwei kleine Reiter: Kaufen / Vorrat
+    pane.buyTab = Btn(pane, L["Buy"], (PANE_W - 22) / 2)
+    pane.buyTab:SetPoint("TOPLEFT", 8, -6)
+    pane.buyTab:SetScript("OnClick", function() SetMode("buy") end)
+    pane.stockTab = Btn(pane, L["Stock"], (PANE_W - 22) / 2)
+    pane.stockTab:SetPoint("LEFT", pane.buyTab, "RIGHT", 6, 0)
+    pane.stockTab:SetScript("OnClick", function() SetMode("stock") end)
+
+    local buy = CreateFrame("Frame", nil, pane)
+    buy:SetPoint("TOPLEFT", 0, -30)
+    buy:SetPoint("BOTTOMRIGHT", 0, 30)
+    pane.buyArea = buy
+    BuildStock(pane)
+
+    pane.icon = buy:CreateTexture(nil, "ARTWORK")
     pane.icon:SetSize(36, 36)
     pane.icon:SetPoint("TOPLEFT", 10, -12)
-    pane.name = Text(pane, "GameFontNormal")
+    pane.name = Text(buy, "GameFontNormal")
     pane.name:SetPoint("TOPLEFT", pane.icon, "TOPRIGHT", 8, 0)
     pane.name:SetPoint("RIGHT", -8, 0)
     pane.name:SetWordWrap(true)
 
-    pane.info = Text(pane)
+    pane.info = Text(buy)
     pane.info:SetPoint("TOPLEFT", pane.icon, "BOTTOMLEFT", 0, -10)
     pane.info:SetPoint("RIGHT", -8, 0)
     pane.info:SetSpacing(3)
 
-    local ql = Text(pane, "GameFontNormalSmall")
+    local ql = Text(buy, "GameFontNormalSmall")
     ql:SetPoint("TOPLEFT", pane.info, "BOTTOMLEFT", 0, -16)
     ql:SetText(L["Quantity"])
-    pane.qty = CreateFrame("EditBox", nil, pane, "InputBoxTemplate")
+    pane.qty = CreateFrame("EditBox", nil, buy, "InputBoxTemplate")
     pane.qty:SetSize(50, 20)
     pane.qty:SetPoint("LEFT", ql, "RIGHT", 12, 0)
     pane.qty:SetAutoFocus(false)
@@ -170,17 +294,17 @@ local function BuildPane(parent)
         pane.qty:SetText(tostring(math.max(1, Qty() + d)))
         if ns.buy.state == "confirm" then ns.BuyCancel() end
     end
-    local minus = Btn(pane, "-", 22)
+    local minus = Btn(buy, "-", 22)
     minus:SetPoint("LEFT", pane.qty, "RIGHT", 4, 0)
     minus:SetScript("OnClick", function() Step(-1) end)
-    local plus = Btn(pane, "+", 22)
+    local plus = Btn(buy, "+", 22)
     plus:SetPoint("LEFT", minus, "RIGHT", 2, 0)
     plus:SetScript("OnClick", function() Step(1) end)
-    local five = Btn(pane, "5", 26)
+    local five = Btn(buy, "5", 26)
     five:SetPoint("LEFT", plus, "RIGHT", 2, 0)
     five:SetScript("OnClick", function() pane.qty:SetText("5") if ns.buy.state == "confirm" then ns.BuyCancel() end end)
 
-    pane.main = Btn(pane, L["Check price"], PANE_W - 20)
+    pane.main = Btn(buy, L["Check price"], PANE_W - 20)
     pane.main:SetPoint("TOPLEFT", ql, "BOTTOMLEFT", 0, -16)
     pane.main:SetScript("OnClick", function()
         if ns.buy.state == "confirm" and ns.buy.itemID == (selected and selected.id) then
@@ -190,17 +314,17 @@ local function BuildPane(parent)
         end
     end)
 
-    pane.status = Text(pane)
+    pane.status = Text(buy)
     pane.status:SetPoint("TOPLEFT", pane.main, "BOTTOMLEFT", 0, -10)
     pane.status:SetPoint("RIGHT", -8, 0)
     pane.status:SetSpacing(3)
 
-    pane.cancel = Btn(pane, L["Cancel"], 100)
+    pane.cancel = Btn(buy, L["Cancel"], 100)
     pane.cancel:SetPoint("TOPLEFT", pane.status, "BOTTOMLEFT", 0, -10)
     pane.cancel:SetScript("OnClick", function() ns.BuyCancel() end)
 
-    pane.show = Btn(pane, L["Show in auction house"], PANE_W - 20)
-    pane.show:SetPoint("BOTTOMLEFT", 10, 34)
+    pane.show = Btn(buy, L["Show in auction house"], PANE_W - 20)
+    pane.show:SetPoint("BOTTOMLEFT", 10, 4)
     pane.show:SetScript("OnClick", function()
         if not selected then return end
         local e = selected
@@ -214,7 +338,7 @@ local function BuildPane(parent)
 
     pane.gold = Text(pane)
     pane.gold:SetPoint("BOTTOMLEFT", 10, 12)
-    DrawPane()
+    SetMode(pane.mode or "stock")
 end
 
 ---------------------------------------------------------------------------
@@ -308,15 +432,17 @@ local function CreatePage(host, kind)
     listFrame:SetPoint("BOTTOMRIGHT", -(PANE_W + 10), 0)
     BuildPane(page)
     view = ns.BuildView(listFrame, {
+        titleX = kind == "modern" and 62 or 12, -- Platz fuer das Portrait oben links
         onSelect = function(e)
             if ns.buy.state == "confirm" and ns.buy.itemID ~= e.id then ns.BuyCancel() end
             selected = e
             -- fehlt in der Gruppe noch etwas zur Ziel-Menge, gleich diese Menge vorschlagen
             if e.missing and e.missing > 0 and pane and pane.qty then pane.qty:SetText(tostring(e.missing)) end
-            DrawPane()
+            if pane.mode ~= "buy" then SetMode("buy") else DrawPane() end
         end,
-        onDraw = function(e)
+        onDraw = function(e, data)
             if e then selected = e end
+            DrawStock(data)
             DrawPane()
         end,
     })
@@ -352,3 +478,6 @@ ev:SetScript("OnEvent", function(_, event)
         if page and page:IsShown() then DrawPane() end
     end
 end)
+
+-- fuer die Tests
+function ns.AuctionPane() return pane end
