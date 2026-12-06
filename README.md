@@ -1,6 +1,6 @@
 # Potion Picker
 
-**Which potions, elixirs, flasks and scrolls on the auction house are best for me – and which are the best value?**
+**Which potions, elixirs, flasks, scrolls and enhancements on the auction house are best for me – and which are the best value?**
 
 A plugin page for [OneForAll](https://www.curseforge.com/wow/addons/oneforall-forever) on WoW Forever, built like its *Cheap Upgrades*:
 one list, grouped and collapsible, with the best and the cheapest choice marked.
@@ -12,6 +12,8 @@ Languages: English and German (follows your game client).
 - Every potion, elixir, flask and scroll the auction house offers, **grouped by effect**:
   healing potions, mana potions, Strength, Agility, Stamina, Intellect, Spirit, attack power, spell damage (per school),
   healing, armor, maximum health/mana, fire/frost/… protection, resistances and "Other" (swiftness, free action …).
+- **Weapon, shield and armor enhancements** in their own groups: sharpening stones and weightstones (weapon damage,
+  critical strike), wizard and mana oils, armor kits and shield spikes.
 - **Only what helps your class** (a warrior sees no mana potions or Intellect scrolls). *Show all* turns that off.
 - **Only what you can use at your level** (optionally items for the next few levels, in red).
 - Per group:
@@ -24,7 +26,7 @@ Languages: English and German (follows your game client).
 ## Prices
 Like OneForAll's Cheap Upgrades:
 1. **Own scan** – open the auction house and press **Scan AH** (or `/potionpicker scan`).
-   It reads the lowest price of every consumable on the auction house in one go.
+   It reads the lowest price of every consumable and item enhancement, plus a search for each kind of enhancement.
 2. **Auctionator** (its public API)
 3. **TradeSkillMaster** (`DBMinBuyout`, otherwise `DBMarket`)
 

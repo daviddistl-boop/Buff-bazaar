@@ -20,7 +20,7 @@ local DEFAULTS = {
     showNoPrice   = false,   -- auch Gegenstaende ohne Preis
     showOther     = true,    -- Gruppe "Sonstiges" (Wasseratmung, Freiheit ...)
     valueShare    = 50,      -- Preis-Tipp nur unter Gegenstaenden mit mind. X % der besten Wirkung
-    types = { potion = true, elixir = true, flask = true, scroll = true },
+    types = { potion = true, elixir = true, flask = true, scroll = true, weapon = true, shield = true, armorkit = true },
 }
 
 function ns.Print(msg)
@@ -114,7 +114,17 @@ local SCHOOL_NAME = {
     shadow = STRING_SCHOOL_SHADOW or "Shadow", arcane = STRING_SCHOOL_ARCANE or "Arcane", holy = STRING_SCHOOL_HOLY or "Holy",
 }
 
+local ENHANCE_LABEL = { weapon = L["Weapon"], shield = L["Shield"], armorkit = L["Armor kit"] }
+
 function ns.GroupLabel(kind)
+    local t, base = kind:match("^(%a+)/(.+)$")
+    if t then
+        if base == "wdamage" then return L["Weapon damage (stones)"] end
+        if base == "spike" then return L["Shield spikes"] end
+        if base == "crit" then return ENHANCE_LABEL[t] .. ": " .. L["Critical strike"] end
+        if kind == "armorkit/armor" then return L["Armor kits"] end
+        return (ENHANCE_LABEL[t] or t) .. ": " .. ns.GroupLabel(base)
+    end
     local a, b = kind:match("^(%a+):(%a+)$")
     if a == "stat" then
         if b == "all" then return L["All stats"] end
@@ -138,6 +148,7 @@ end
 
 ns.TYPE_LABEL = {
     potion = L["Potion"], elixir = L["Elixir"], flask = L["Flask"], scroll = L["Scroll"],
+    weapon = L["Weapon enhancement"], shield = L["Shield enhancement"], armorkit = L["Armor enhancement"],
 }
 
 ---------------------------------------------------------------------------
@@ -159,7 +170,7 @@ function ns.BuildList()
             local eff = ns.Effect(id)
             if eff and S.types[eff.type] ~= false then
                 local ok = true
-                if not S.showAll and relevant and not relevant[eff.kind] then ok = false end
+                if not S.showAll and not ns.IsRelevant(eff.kind, relevant, class) then ok = false end
                 if eff.kind == "other" and not S.showOther then ok = false end
                 if d.minLevel > level + (S.levelAhead or 0) then ok = false end
                 local price, src, age = ns.GetPrice(id)
@@ -183,7 +194,7 @@ function ns.BuildList()
 
     local groups = {}
     local share = (S.valueShare or 50) / 100
-    for _, kind in ipairs(ns.GROUP_ORDER) do
+    for _, kind in ipairs(ns.OrderedKinds()) do
         local entries = byKind[kind]
         if entries and #entries > 0 then
             -- beste Wirkung (benutzbar, mit Preis)

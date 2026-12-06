@@ -30,6 +30,13 @@ ns.KNOWN_ITEMS = {
     13510, 13511, 13512, 13513,
     -- Nuetzliches: Schnelligkeit, Freie Aktion, Eingeschraenkte Unverwundbarkeit
     2459, 5634, 3387,
+    -- Waffen: Wetzsteine, Gewichtssteine, Zauber- und Manaoele
+    2862, 2863, 2871, 7964, 12404, 18262,
+    3239, 3240, 3241, 7965, 12643,
+    20744, 20746, 20750, 20749, 20745, 20747, 20748,
+    -- Ruestungssets, Schildstacheln
+    2304, 2313, 4265, 8173, 15564,
+    6042, 7967, 12645,
     -- Schutztraenke
     6048, 6049, 6050, 6051, 6052, 13456, 13457, 13458, 13459, 13461,
 }
@@ -56,6 +63,23 @@ local COMMON = {
     "absorb", "absorb:fire", "absorb:frost", "absorb:nature", "absorb:shadow", "absorb:arcane", "absorb:holy",
     "resist:all", "resist:fire", "resist:frost", "resist:nature", "resist:shadow", "resist:arcane",
 }
+-- Verstaerkungen: eigene Gruppen "Art/Wirkung", z. B. "weapon/sp" (Zauberoel) oder "armorkit/armor"
+ns.ENHANCE_TYPES = { "weapon", "shield", "armorkit" }
+ns.ENHANCE_FIRST = { "wdamage", "crit", "spike" } -- Wirkungen, die es nur bei Verstaerkungen gibt
+
+-- alle Gruppen in Anzeigereihenfolge (Traenke & Co., dann Waffe, Schild, Ruestungssets)
+function ns.OrderedKinds()
+    if ns.orderedKinds then return ns.orderedKinds end
+    local out = {}
+    for _, k in ipairs(ns.GROUP_ORDER) do out[#out + 1] = k end
+    for _, t in ipairs(ns.ENHANCE_TYPES) do
+        for _, k in ipairs(ns.ENHANCE_FIRST) do out[#out + 1] = t .. "/" .. k end
+        for _, k in ipairs(ns.GROUP_ORDER) do out[#out + 1] = t .. "/" .. k end
+    end
+    ns.orderedKinds = out
+    return out
+end
+
 local CASTER = { "mana", "mp5", "maxmana", "stat:int", "stat:spi" }
 
 local CLASS = {
@@ -69,6 +93,22 @@ local CLASS = {
     MAGE    = { CASTER, "sp", "sp:fire", "sp:frost", "sp:arcane" },
     WARLOCK = { CASTER, "sp", "sp:shadow", "sp:fire" },
 }
+
+-- Waffenschaden und kritische Treffer auf der Waffe: wer mit der Waffe zuschlaegt
+local MELEE = { WARRIOR = true, ROGUE = true, HUNTER = true, PALADIN = true, SHAMAN = true }
+-- Schildstacheln: wer einen Schild tragen kann
+local SHIELD = { WARRIOR = true, PALADIN = true, SHAMAN = true }
+
+-- Ist eine Wirkung fuer die Klasse sinnvoll? relevant = Menge aus RelevantKinds (nil = alles)
+function ns.IsRelevant(kind, relevant, classToken)
+    if not relevant then return true end
+    local t, base = kind:match("^(%a+)/(.+)$")
+    if not t then return relevant[kind] and true or false end
+    if base == "wdamage" or base == "crit" then return MELEE[classToken] or false end
+    if base == "spike" then return SHIELD[classToken] or false end
+    if t == "shield" and not SHIELD[classToken] then return false end
+    return relevant[base] and true or false
+end
 
 local function Add(set, list)
     for _, v in ipairs(list) do

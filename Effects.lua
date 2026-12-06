@@ -49,14 +49,55 @@ local NAME_WORDS = {
     { "potion", "potion" }, { "trank", "potion" },
 }
 
+-- Verstaerkungen (Wetzsteine, Gewichtssteine, Zauber- und Manaoele, Ruestungssets, Schildstacheln).
+-- Sie stehen je nach Client unter Verbrauchbar > Gegenstandsverbesserung, Gegenstandsverbesserung
+-- oder Handwerkswaren; erkannt werden sie am Namen oder an dieser Unterklasse.
+local ENHANCE_CLASS = { [8] = true }        -- Gegenstandsverbesserung (eigene Klasse im modernen Client)
+local ENHANCE_SUB = 6                       -- Verbrauchbar > Gegenstandsverbesserung
+local TRADE_GOODS = 7
+ns.ENHANCE_WORDS = {
+    "sharpening stone", "weightstone", "wizard oil", "mana oil", "armor kit", "shield spike",
+    "wetzstein", "gewichtsstein", "zauberöl", "manaöl", "rüstungsset", "schildstachel", "schilddorn",
+}
+
+local function IsEnhanceName(low)
+    for _, w in ipairs(ns.ENHANCE_WORDS) do
+        if low:find(w, 1, true) then return true end
+    end
+end
+
+-- "potion", "elixir", "flask", "scroll", "enhance" (Verstaerkung, Art folgt aus dem Text) oder nil
 function ns.ItemType(d)
-    if not d or d.classID ~= CONSUMABLE or NO_TYPE_SUB[d.subClassID] then return nil end
+    if not d then return nil end
     local low = (d.name or ""):lower()
+    if IsEnhanceName(low) and (d.classID == CONSUMABLE or d.classID == TRADE_GOODS or ENHANCE_CLASS[d.classID]) then
+        return "enhance"
+    end
+    if ENHANCE_CLASS[d.classID] or (d.classID == CONSUMABLE and d.subClassID == ENHANCE_SUB) then return "enhance" end
+    if d.classID ~= CONSUMABLE or NO_TYPE_SUB[d.subClassID] then return nil end
     -- Name zuerst: "Rolle der Beweglichkeit" steht je nach Client unter "Verbrauchbar" oder "Rolle"
     for _, w in ipairs(NAME_WORDS) do
         if low:find(w[1], 1, true) then return w[2] end
     end
     return TYPE_BY_SUB[d.subClassID]
+end
+
+-- Verstaerkung genauer: "weapon", "shield" oder "armorkit" (aus Name und Benutzen-Text)
+local SHIELD_WORDS = { "shield", "schild" }
+local WEAPON_WORDS = { "weapon", "waffe", "sharpening stone", "weightstone", "wetzstein", "gewichtsstein", "oil", "öl" }
+local KIT_WORDS = { "armor kit", "rüstungsset", "chest", "brust", "legs", "beine", "armor value", "rüstungswert" }
+
+local function AnyWord(low, words)
+    for _, w in ipairs(words) do
+        if low:find(w, 1, true) then return true end
+    end
+end
+
+function ns.EnhanceType(name, text)
+    local low = ((name or "") .. " " .. (text or "")):lower()
+    if AnyWord(low, SHIELD_WORDS) then return "shield" end
+    if AnyWord(low, KIT_WORDS) then return "armorkit" end
+    if AnyWord(low, WEAPON_WORDS) then return "weapon" end
 end
 
 ---------------------------------------------------------------------------
@@ -122,6 +163,8 @@ local WORDS = {
     allstats = { "all stats", "all attributes", "alle werte", "allen werten", "alle attribute", "allen attributen" },
     all      = { "%f[%a]all%f[%A]", "%f[%a]alle[nr]?%f[%A]" },
     rage     = { "%f[%a]rage%f[%A]", "%f[%a]wut%f[%A]" },
+    block    = { "block" },
+    crit     = { "critical", "kritisch" },
 }
 local PATTERN = { all = true, rage = true } -- Eintraege mit Lua-Mustern statt einfachem Text
 
@@ -192,10 +235,28 @@ end
 -- Wirkung aus dem Text
 ---------------------------------------------------------------------------
 -- kind, amount, show
-function ns.ParseEffect(text)
+-- itype: bei Verstaerkungen "weapon" / "shield" / "armorkit" (dann gelten zusaetzlich
+-- Waffenschaden, kritische Treffer und Schaden beim Blocken)
+function ns.ParseEffect(text, itype)
     -- Tausenderpunkte ("1.950") entfernen, Prozentwerte ("2.5%") bleiben
     text = text:gsub("(%d)[%.,](%d%d%d)%f[%D]", "%1%2")
     local low = text:lower()
+
+    if itype == "shield" and Find(low, "block") and Find(low, "damage") then
+        local n, show = RangeOrNear(low, Find(low, "damage"))
+        return "spike", n, show
+    end
+    if itype == "weapon" then
+        local pos = Find(low, "crit")
+        if pos and not Find(low, "spell") then
+            local n = AmountNear(low, pos)
+            return "crit", n, "+" .. n .. "%"
+        end
+        if Find(low, "damage") and not Find(low, "spell") then
+            local n = AmountNear(low, Find(low, "damage"))
+            return "wdamage", n, "+" .. n
+        end
+    end
 
     local pos = Find(low, "maxhp")
     if pos then local n = AmountNear(low, pos) return "maxhp", n, "+" .. n end
@@ -312,7 +373,16 @@ function ns.Analyze(itemID)
     if #lines <= 1 then return nil, "notooltip" end
     local text = UseText(lines)
     if not text then return nil, "nouse" end
-    local kind, amount, show = ns.ParseEffect(text)
+    local kind, amount, show
+    if itype == "enhance" then
+        itype = ns.EnhanceType(d.name, text)
+        if not itype then return nil, "notype" end
+        kind, amount, show = ns.ParseEffect(text, itype)
+        -- eigene Gruppen je Art: "weapon/sp" (Zauberoel) steht nicht bei den Elixieren, beides wirkt zusammen
+        kind = itype .. "/" .. kind
+    else
+        kind, amount, show = ns.ParseEffect(text)
+    end
     return { type = itype, kind = kind, amount = amount or 0, show = show or "", text = text }, "ok"
 end
 

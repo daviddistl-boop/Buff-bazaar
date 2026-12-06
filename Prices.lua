@@ -1,6 +1,6 @@
 -- Potion Picker – Preise
 -- Quellen (wie bei den Cheap Upgrades von OneForAll):
---   1. eigener AH-Scan (Knopf "AH scannen" bei offenem Auktionshaus, nur Verbrauchsgueter)
+--   1. eigener AH-Scan (Knopf "AH scannen" bei offenem Auktionshaus: Verbrauchsgueter und Verstaerkungen)
 --   2. Auctionator (oeffentliche API v1)
 --   3. TradeSkillMaster (TSM_API, DBMinBuyout bzw. DBMarket)
 -- "Automatisch": frischer Scan vor Auctionator vor TSM vor altem Scan.
@@ -113,9 +113,26 @@ local function Legacy()
 end
 function ns.CanScan() return ahOpen and not scan.running and (Modern() or Legacy()) and true or false end
 
+local ENHANCE_CLASS = 8 -- Gegenstandsverbesserung (eigene Klasse im modernen Client)
+
 local function Wanted(itemID)
     local _, _, _, _, _, classID, subClassID = GetItemInfoInstant(itemID)
-    return classID == CONSUMABLE and WANTED_SUB[subClassID or -1]
+    if classID == ENHANCE_CLASS then return true end
+    return classID == CONSUMABLE and (WANTED_SUB[subClassID or -1] or subClassID == 6)
+end
+
+-- Abfragen eines Scans nacheinander: Verbrauchsgueter, Gegenstandsverbesserungen und Suchwoerter fuer
+-- Verstaerkungen (Wetzsteine & Co. stehen in manchen Clients unter Handwerkswaren)
+local SEARCH_WORDS = {
+    enUS = { "Sharpening Stone", "Weightstone", "Wizard Oil", "Mana Oil", "Armor Kit", "Shield Spike" },
+    deDE = { "Wetzstein", "Gewichtsstein", "Zauberöl", "Manaöl", "Rüstungsset", "Schildstachel" },
+}
+local function BuildQueries()
+    local q = { { classID = (Enum and Enum.ItemClass and Enum.ItemClass.Consumable) or CONSUMABLE } }
+    q[2] = { classID = (Enum and Enum.ItemClass and Enum.ItemClass.ItemEnhancement) or ENHANCE_CLASS }
+    local words = SEARCH_WORDS[GetLocale and GetLocale() or "enUS"] or SEARCH_WORDS.enUS
+    for _, w in ipairs(words) do q[#q + 1] = { text = w, loose = true } end
+    return q
 end
 
 local function Store(results)
@@ -146,13 +163,15 @@ local function Finish(how)
 end
 
 local function Note(itemID, unitPrice)
-    if not itemID or not unitPrice or unitPrice <= 0 or not Wanted(itemID) then return end
+    if not itemID or not unitPrice or unitPrice <= 0 then return end
+    -- Suchwort-Abfragen sind gezielt: dort zaehlt jeder Treffer (auch Handwerkswaren)
+    if not (scan.query and scan.query.loose) and not Wanted(itemID) then return end
     local old = scan.result[itemID]
     if not old then scan.found = scan.found + 1 end
     if not old or unitPrice < old then scan.result[itemID] = unitPrice end
 end
 
--- Moderne Auktionshaus-Schnittstelle: eine Abfrage ueber die Kategorie "Verbrauchsgueter"
+-- Moderne Auktionshaus-Schnittstelle (C_AuctionHouse)
 local modern = {}
 local function ModernRead()
     local ok, results = pcall(C_AuctionHouse.GetBrowseResults)
@@ -163,10 +182,16 @@ local function ModernRead()
     ns.RequestRefresh()
 end
 
+local NextQuery
+
 local function ModernMore()
     if not scan.running then return end
     if C_AuctionHouse.HasFullBrowseResults and C_AuctionHouse.HasFullBrowseResults() then
-        Finish("full")
+        -- jede Abfrage nur einmal weiterschalten, auch wenn das Ereignis mehrfach kommt
+        if modern.doneStep ~= scan.step then
+            modern.doneStep = scan.step
+            NextQuery()
+        end
         return
     end
     modern.waiting = time()
@@ -177,23 +202,22 @@ local function ModernMore()
     end)
 end
 
-local function ModernStart()
+local function ModernQuery(q)
     local sorts = {}
     if Enum and Enum.AuctionHouseSortOrder then
         sorts[1] = { sortOrder = Enum.AuctionHouseSortOrder.Price, reverseSort = false }
     end
-    local classID = (Enum and Enum.ItemClass and Enum.ItemClass.Consumable) or CONSUMABLE
-    local query = {
-        searchString = "", sorts = sorts, filters = {},
-        itemClassFilters = { { classID = classID } },
-    }
+    local query = { searchString = q.text or "", sorts = sorts, filters = {} }
+    if q.classID then query.itemClassFilters = { { classID = q.classID } } end
     modern.waiting = time()
     local ok, err = pcall(C_AuctionHouse.SendBrowseQuery, query)
     if not ok then
         ns.Print(L["The auction house did not accept the search."] .. " " .. tostring(err))
-        scan.running = false
-        return
+        NextQuery()
     end
+end
+
+local function ModernWatch()
     -- Sicherheitsnetz: kommt 20 Sekunden lang nichts mehr, ist der Scan fertig
     local function Watch()
         if not scan.running then return end
@@ -203,7 +227,7 @@ local function ModernStart()
     C_Timer.After(2, Watch)
 end
 
--- Alte Schnittstelle (QueryAuctionItems): seitenweise durch "Verbrauchsgueter"
+-- Alte Schnittstelle (QueryAuctionItems): seitenweise je Abfrage
 local legacy = { page = 0 }
 local legacyFrame = CreateFrame("Frame")
 local function LegacyQuery()
@@ -211,8 +235,9 @@ local function LegacyQuery()
     if CanSendAuctionQuery and not CanSendAuctionQuery() then return end
     legacyFrame:SetScript("OnUpdate", nil)
     legacy.waiting = true
-    local ok = pcall(QueryAuctionItems, "", nil, nil, legacy.page, false, nil, false, false,
-        { { classID = CONSUMABLE } })
+    local q = scan.query or {}
+    local filter = q.classID and { { classID = q.classID } } or nil
+    local ok = pcall(QueryAuctionItems, q.text or "", nil, nil, legacy.page, false, nil, false, false, filter)
     if not ok then Finish(scan.found > 0 and "partial" or "stopped") end
 end
 
@@ -228,8 +253,23 @@ local function LegacyRead()
     local pages = math.ceil((total or 0) / 50)
     legacy.page = legacy.page + 1
     if legacy.page >= pages or (batch or 0) == 0 then
-        Finish("full")
+        NextQuery()
     else
+        legacyFrame:SetScript("OnUpdate", LegacyQuery)
+    end
+end
+
+-- naechste Abfrage des Scans starten; nach der letzten ist der Scan fertig
+NextQuery = function()
+    if not scan.running then return end
+    scan.step = (scan.step or 0) + 1
+    scan.query = scan.queries[scan.step]
+    if not scan.query then Finish("full") return end
+    if Modern() then
+        -- kurze Pause zwischen den Abfragen, das Auktionshaus drosselt sonst
+        C_Timer.After(scan.step == 1 and 0 or 1, function() if scan.running then ModernQuery(scan.query) end end)
+    else
+        legacy.page = 0
         legacyFrame:SetScript("OnUpdate", LegacyQuery)
     end
 end
@@ -237,19 +277,18 @@ end
 function ns.StartScan()
     if scan.running then return end
     if not ahOpen then ns.Print(L["Open the auction house first."]) return end
+    if not (Modern() or Legacy()) then
+        ns.Print(L["This client has no auction house interface Potion Picker knows."])
+        return
+    end
     scan.running, scan.found, scan.result = true, 0, {}
+    scan.queries, scan.step, scan.query = BuildQueries(), 0, nil
+    modern.doneStep, modern.waiting = nil, time()
     scan.items = ScanDB().items
     ns.lastAutoScan = time()
     ns.RequestRefresh()
-    if Modern() then
-        ModernStart()
-    elseif Legacy() then
-        legacy.page = 0
-        legacyFrame:SetScript("OnUpdate", LegacyQuery)
-    else
-        scan.running = false
-        ns.Print(L["This client has no auction house interface Potion Picker knows."])
-    end
+    if Modern() then ModernWatch() end
+    NextQuery()
 end
 
 function ns.StopScan() Finish(scan.found > 0 and "partial" or "stopped") end

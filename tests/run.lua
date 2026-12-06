@@ -254,6 +254,24 @@ for i, c in ipairs(de) do
     eq("de" .. i .. " kind (" .. c[1] .. ")", kind, c[2])
     eq("de" .. i .. " amount", amount, c[3])
 end
+local deEnh = {
+    { "Erhöht den Schaden einer scharfen Waffe 30 Min. lang um 8.", "weapon", "wdamage", 8 },
+    { "Erhöht die kritische Trefferchance einer Nahkampf- oder Distanzwaffe 30 Min. lang um 2%.", "weapon", "crit", 2 },
+    { "Erhöht den Zauberschaden der Waffe um bis zu 36 und die kritische Trefferchance von Zaubern um 1%.", "weapon", "sp", 36 },
+    { "Stellt alle 5 Sek. 12 Mana wieder her und erhöht die Heilung um bis zu 25.", "weapon", "mp5", 12 },
+    { "Erhöht dauerhaft den Rüstungswert eines an Brust, Beinen, Händen oder Füßen getragenen Gegenstands um 40.", "armorkit", "armor", 40 },
+    { "Bringt einen dauerhaften Dorn an Eurem Schild an, der jedes Mal 20 bis 30 Schaden verursacht, wenn Ihr damit blockt.", "shield", "spike", 25 },
+}
+for i, c in ipairs(deEnh) do
+    local kind, amount = nsDE.ParseEffect(c[1], c[2])
+    eq("de enh" .. i .. " kind", kind, c[3])
+    eq("de enh" .. i .. " amount", amount, c[4])
+end
+eq("de enhance type kit", nsDE.EnhanceType("Robustes Rüstungsset", ""), "armorkit")
+eq("de enhance type stone", nsDE.EnhanceType("Verdichteter Wetzstein", ""), "weapon")
+eq("de enhance type spike", nsDE.EnhanceType("Thoriumschildstachel", ""), "shield")
+eq("de label stones", nsDE.GroupLabel("weapon/wdamage"), "Waffenschaden (Wetz- und Gewichtssteine)")
+eq("de label oil", nsDE.GroupLabel("weapon/sp"), "Waffe: Zauberschaden")
 eq("de label", nsDE.GroupLabel("absorb:fire"), "Feuerschutz")
 eq("de type", nsDE.TYPE_LABEL.scroll, "Rolle")
 
@@ -283,12 +301,20 @@ ITEMS = {
     [247755] = { name = "Elixir of Minor Force", subClassID = 2, minLevel = 1, tooltip = { "Use: Increases Strength by 4 for 1 hour." } },
     [999001] = { name = "Arcanite Bar", classID = 7, subClassID = 7, tooltip = {} },
     [13510] = { name = "Flask of the Titans", subClassID = 3, minLevel = 50, tooltip = { "Use: Increases the player's maximum health by 1200 for 2 hours." } },
+    [12404] = { name = "Dense Sharpening Stone", classID = 7, subClassID = 11, minLevel = 35, tooltip = { "Use: Increase sharp weapon damage by 8 for 30 minutes." } },
+    [2871]  = { name = "Heavy Sharpening Stone", classID = 7, subClassID = 11, minLevel = 15, tooltip = { "Use: Increase sharp weapon damage by 4 for 30 minutes." } },
+    [18262] = { name = "Elemental Sharpening Stone", classID = 7, subClassID = 11, minLevel = 50, tooltip = { "Use: Increase critical chance on a melee or ranged weapon by 2% for 30 minutes." } },
+    [20749] = { name = "Brilliant Wizard Oil", subClassID = 6, minLevel = 45, tooltip = { "Use: While applied to target weapon it increases spell damage by up to 36 and increases the critical strike chance of spells by 1%. Lasts for 30 minutes." } },
+    [15564] = { name = "Rugged Armor Kit", subClassID = 6, minLevel = 45, tooltip = { "Use: Permanently increase the armor value of an item worn on the chest, legs, hands or feet by 40." } },
+    [8173]  = { name = "Thick Armor Kit", subClassID = 6, minLevel = 35, tooltip = { "Use: Permanently increase the armor value of an item worn on the chest, legs, hands or feet by 32." } },
+    [12645] = { name = "Thorium Shield Spike", classID = 8, subClassID = 0, minLevel = 50, tooltip = { "Use: Attaches a permanent thorium spike to your shield that deals 20 to 30 damage every time you block with it." } },
     [2459]  = { name = "Swiftness Potion", subClassID = 1, minLevel = 1, tooltip = { "Use: Increases run speed by 50% for 15 sec." } },
 }
 AUCTIONATOR_PRICES = {
     [13446] = 25000, [3928] = 6000, [1710] = 1500, [118] = 20,
     [13444] = 40000, [10309] = 8000, [3012] = 100, [10308] = 3000, [13452] = 90000,
     [247755] = 500, [13510] = 500000, [2459] = 900,
+    [12404] = 3000, [2871] = 400, [18262] = 50000, [20749] = 60000, [15564] = 20000, [8173] = 6000, [12645] = 70000,
 }
 
 ns = LoadAddon()
@@ -326,6 +352,17 @@ eq("other group", byKind.other and byKind.other.entries[1].name, "Swiftness Poti
 eq("owned count", byKind.heal.best.owned, 3)
 eq("strongest first", byKind.heal.entries[1].name, "Major Healing Potion")
 
+-- Verstaerkungen
+eq("stones group", byKind["weapon/wdamage"] and byKind["weapon/wdamage"].best.name, "Dense Sharpening Stone")
+eq("stone type", byKind["weapon/wdamage"].best.type, "weapon")
+eq("elemental stone crit", byKind["weapon/crit"] and byKind["weapon/crit"].best.amount, 2)
+eq("wizard oil hidden for warrior", byKind["weapon/sp"], nil)
+eq("armor kit", byKind["armorkit/armor"] and byKind["armorkit/armor"].best.name, "Rugged Armor Kit")
+eq("armor kit value", byKind["armorkit/armor"].value.name, "Thick Armor Kit")
+eq("shield spike", byKind["shield/spike"] and byKind["shield/spike"].best.show, "20-30")
+eq("stone label", ns.GroupLabel("weapon/wdamage"), "Weapon damage (stones)")
+eq("oil label", ns.GroupLabel("weapon/sp"), "Weapon: Spell damage")
+
 ns.S.sortMode = "value"
 data = ns.BuildList()
 for _, g in ipairs(data.groups) do byKind[g.kind] = g end
@@ -336,6 +373,7 @@ data = ns.BuildList()
 byKind = {}
 for _, g in ipairs(data.groups) do byKind[g.kind] = g end
 eq("show all: mana", byKind.mana ~= nil, true)
+eq("show all: wizard oil", byKind["weapon/sp"] and byKind["weapon/sp"].best.name, "Brilliant Wizard Oil")
 
 -- Ohne Preis wird ausgeblendet
 AUCTIONATOR_PRICES[13444] = nil
@@ -371,18 +409,27 @@ local browse = {
     { itemKey = { itemID = 13446 }, minPrice = 21000 },
     { itemKey = { itemID = 999001 }, minPrice = 50000 }, -- kein Verbrauchsgut, wird ignoriert
 }
+local queries = {}
+local current
 C_AuctionHouse = {
-    SendBrowseQuery = function() Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED") end,
-    GetBrowseResults = function() return browse end,
+    SendBrowseQuery = function(q) queries[#queries + 1] = q current = q Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED") end,
+    GetBrowseResults = function()
+        -- Wetzsteine sind hier Handwerkswaren und kommen nur ueber die Suchwort-Abfrage
+        if current.searchString == "Sharpening Stone" then return { { itemKey = { itemID = 12404 }, minPrice = 2500 } } end
+        if current.searchString ~= "" then return {} end
+        return browse
+    end,
     HasFullBrowseResults = function() return true end,
 }
 Fire("AUCTION_HOUSE_SHOW")
 eq("can scan", ns.CanScan(), true)
 ns.StartScan()
-RunTimers()
+RunTimers(50)
 eq("scan done", ns.scanState.running, false)
 eq("scan stored", ns.ScanDB().items[13446] and ns.ScanDB().items[13446].p, 21000)
 eq("scan ignores non consumable", ns.ScanDB().items[999001], nil)
+eq("scan queries", #queries, 8)
+eq("scan stone via search", ns.ScanDB().items[12404] and ns.ScanDB().items[12404].p, 2500)
 local p, src = ns.GetPrice(13446)
 eq("fresh scan wins", src, "scan")
 eq("scan price", p, 21000)

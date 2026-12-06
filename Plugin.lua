@@ -63,6 +63,9 @@ local function SettingsRows()
         typeToggle(L["Elixirs"], "elixir"),
         typeToggle(L["Flasks"], "flask"),
         typeToggle(L["Scrolls"], "scroll"),
+        typeToggle(L["Weapon enhancements"], "weapon"),
+        typeToggle(L["Shield enhancements"], "shield"),
+        typeToggle(L["Armor enhancements"], "armorkit"),
         { type = "heading", text = L["Prices"] },
         {
             type = "dropdown", label = L["Price source"],
