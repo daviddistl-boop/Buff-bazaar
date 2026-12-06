@@ -298,12 +298,15 @@ local durations = {
     { "Erhöht Stärke um 8 für 30 Minuten.", 1800 },
     { "Erhöht das Lauftempo 15 Sekunden lang um 50%.", 15 },
     { "Increases Strength by 25 for 1h.", 3600 },
+    { "Erhöht die Angriffskraft 30 Sek. lang um 28. (2 Min. Abklingzeit)", 30 },
+    { "Increases attack power by 28 for 30 sec. (2 Min Cooldown)", 30 },
+    { "Stellt 455 bis 585 Gesundheit wieder her. (2 Min. Abklingzeit)", nil },
     { "Stellt 1 Std. lang alle 5 Sek. 12 Mana wieder her.", 3600 },
     { "Erhöht Stärke um 8 für 30 Min.", 1800 },
     { "Erhöht dauerhaft den Rüstungswert um 40.", -1 },
     { "Absorbiert 1950 bis 3250 Feuerschaden. Hält 1 Std. lang an.", 3600 },
 }
-for i, c in ipairs(durations) do eq("duration " .. i, nsDE.ParseDuration(c[1]), c[2]) end
+for i, c in ipairs(durations) do eq("duration " .. i .. " (" .. c[1] .. ")", nsDE.ParseDuration(c[1]), c[2]) end
 eq("format hr", nsDE.FormatDuration(7200), "2 Std.")
 eq("format min", nsDE.FormatDuration(1800), "30 Min.")
 eq("format perm", nsDE.FormatDuration(-1), "dauerhaft")

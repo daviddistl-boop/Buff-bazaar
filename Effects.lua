@@ -350,11 +350,16 @@ local UNITS = {
 -- "alle 5 Sek." / "per 5 sec." ist ein Takt, keine Dauer
 local TICK = { "per%s+$", "every%s+$", "alle%s+$", "je%s+$", "pro%s+$" }
 
+-- "(2 Min. Abklingzeit)" / "(2 Min Cooldown)" ist die Abklingzeit, keine Dauer
+local COOLDOWN = { "abklingzeit", "cooldown" }
+
 function ns.ParseDuration(text)
     local low = (text or ""):lower()
     for _, w in ipairs(PERMANENT) do
         if low:find(w, 1, true) then return -1 end
     end
+    -- die erste Zeitangabe im Text gilt ("30 Sek. lang ... (2 Min. Abklingzeit)" -> 30 Sek.)
+    local bestPos, bestSec
     for _, u in ipairs(UNITS) do
         for _, pat in ipairs(u[2]) do
             local init = 1
@@ -362,13 +367,20 @@ function ns.ParseDuration(text)
                 local s, e, n = low:find(pat, init)
                 if not s then break end
                 local before = low:sub(1, s - 1)
-                local tick = false
-                for _, t in ipairs(TICK) do if before:find(t) then tick = true end end
-                if not tick then return tonumber(n) * u[1] end
+                local after = low:sub(e + 1, e + 18)
+                local skip = false
+                for _, t in ipairs(TICK) do if before:find(t) then skip = true end end
+                -- nur, wenn das Wort direkt auf die Zeit folgt ("2 Min. Abklingzeit")
+                for _, w in ipairs(COOLDOWN) do if after:find("^%a*%.?%s*" .. w) then skip = true end end
+                if not skip then
+                    if not bestPos or s < bestPos then bestPos, bestSec = s, tonumber(n) * u[1] end
+                    break
+                end
                 init = e + 1
             end
         end
     end
+    return bestSec
 end
 
 -- "30 Min.", "2 Std.", "15 Sek.", "dauerhaft", "" (sofort)
