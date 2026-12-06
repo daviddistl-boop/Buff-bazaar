@@ -800,17 +800,38 @@ do
     ns.BuyConfirm()
     eq("legacy bid placed", placed, 1)
     RunTimers()
-    -- neue Schnittstelle stumm: nach kurzer Zeit auf den alten Weg
+    -- neues Auktionshaus offen: kein Wechsel auf den alten Weg, sondern erneut fragen und Ergebnisse selbst abholen
     AuctionFrame = nil
     AuctionHouseFrame = savedModern
     eq("mode modern", ns.AHMode(), "modern")
     RunTimers()
+    local answered = false
+    local savedNum, savedStart = C_AuctionHouse.GetNumCommoditySearchResults, C_AuctionHouse.StartCommoditiesPurchase
+    local savedItems = C_AuctionHouse.GetNumItemSearchResults
+    C_AuctionHouse.GetNumItemSearchResults = function() return 0 end
+    C_AuctionHouse.GetNumCommoditySearchResults = function() return answered and 2 or 0 end
+    C_AuctionHouse.GetCommoditySearchResultInfo = function(_, i)
+        if i == 1 then return { unitPrice = 3000, quantity = 3, numOwnerItems = 1 } end
+        if i == 2 then return { unitPrice = 3500, quantity = 10, numOwnerItems = 0 } end
+    end
+    local started = 0
+    C_AuctionHouse.StartCommoditiesPurchase = function() started = started + 1 end -- Server nennt keinen Preis
     local n0 = #timers
     ns.BuyPrepare({ id = 13446, name = "Major Healing Potion", price = 3000 }, 5)
     eq("modern asked first", modernAsked, 1)
-    timers[n0 + 1]() -- nur der 4-Sekunden-Timer
-    RunOnUpdates()
-    eq("fallback to legacy", ns.buy.kind .. "/" .. ns.buy.state, "legacy/confirm")
+    timers[n0 + 1]() -- 4-Sekunden-Timer: kein Wechsel, solange das neue Fenster offen ist
+    eq("no legacy while modern window shown", ns.buy.kind, nil)
+    for _ = 1, 40 do RunOnUpdates() end -- 4 s ohne Ergebnis
+    eq("asked again", modernAsked, 2)
+    answered = true
+    RunOnUpdates() RunOnUpdates() RunOnUpdates()
+    eq("results picked up by polling", ns.buy.kind, "commodity")
+    eq("purchase started", started, 1)
+    for _ = 1, 30 do RunOnUpdates() end -- 3 s ohne Preis vom Server
+    -- eigene Rechnung: 2 x 3000 (1 eigenes ausgenommen) + 3 x 3500 = 16500
+    eq("local price used", ns.buy.state .. "/" .. tostring(ns.buy.total), "confirm/16500")
+    C_AuctionHouse.GetNumCommoditySearchResults, C_AuctionHouse.StartCommoditiesPurchase = savedNum, savedStart
+    C_AuctionHouse.GetNumItemSearchResults = savedItems
     ns.BuyCancel()
 end
 

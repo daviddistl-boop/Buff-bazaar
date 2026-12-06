@@ -29,6 +29,15 @@ local function Changed()
     if ns.OnBuyChanged then ns.OnBuyChanged() end
 end
 
+-- /bazaar debug: zeigt, was beim Kaufen passiert
+local function Dbg(...)
+    if not ns.debugAH then return end
+    local parts = {}
+    for i = 1, select("#", ...) do parts[#parts + 1] = tostring((select(i, ...))) end
+    ns.Print("|cff999999[debug] " .. table.concat(parts, " ") .. "|r")
+end
+ns.BuyDebug = Dbg
+
 local function Reset(state, message)
     buy.state = state or "idle"
     buy.message = message
@@ -60,7 +69,10 @@ local LegacyPrice -- unten
 local function Expire(token)
     -- neue Schnittstelle stumm? Dann einmal auf dem alten Weg versuchen
     C_Timer.After(4, function()
-        if buy.state == "pricing" and buy.token == token and buy.kind == nil and HasLegacy() then
+        local mf = _G.AuctionHouseFrame
+        local modernShown = mf and mf.IsShown and mf:IsShown()
+        if buy.state == "pricing" and buy.token == token and buy.kind == nil and HasLegacy() and not modernShown then
+            Dbg("keine Antwort – versuche alte Schnittstelle")
             if C_AuctionHouse and C_AuctionHouse.CancelCommoditiesPurchase then pcall(C_AuctionHouse.CancelCommoditiesPurchase) end
             LegacyPrice({ id = buy.itemID, name = buy.name })
         end
@@ -70,9 +82,25 @@ local function Expire(token)
             if buy.kind == "commodity" and C_AuctionHouse.CancelCommoditiesPurchase then
                 pcall(C_AuctionHouse.CancelCommoditiesPurchase)
             end
+            Dbg("Zeitueberschreitung, kind =", buy.kind, "gesendet =", buy.sent)
             Reset("error", L["The auction house did not answer. Try again."])
         end
     end)
+end
+
+local function ThrottleReady()
+    local f = C_AuctionHouse and C_AuctionHouse.IsThrottledMessageSystemReady
+    if not f then return true end
+    local ok, ready = pcall(f)
+    return not ok or ready ~= false
+end
+
+local function SendModernSearch()
+    if not ThrottleReady() then Dbg("AH noch gedrosselt, warte …") return false end
+    local ok, err = pcall(C_AuctionHouse.SendSearchQuery, C_AuctionHouse.MakeItemKey(buy.itemID), PriceSorts(), true)
+    Dbg("SendSearchQuery", buy.itemID, ok and "ok" or ("Fehler: " .. tostring(err)))
+    buy.sent, buy.waited = ok, 0
+    return ok
 end
 
 local function Confirmable(total, unit, stack)
@@ -90,6 +118,8 @@ end
 -- Schritt 1: Preis anfragen
 ---------------------------------------------------------------------------
 local legacyFrame = CreateFrame("Frame")
+local modernFrame = CreateFrame("Frame")
+local ModernPoll, OnCommodityResultsFwd, OnItemResultsFwd -- unten
 
 function ns.BuyPrepare(entry, qty)
     if not entry then return end
@@ -107,11 +137,12 @@ function ns.BuyPrepare(entry, qty)
     Expire(buy.token)
 
     if Modern() then
-        local ok = pcall(C_AuctionHouse.SendSearchQuery, C_AuctionHouse.MakeItemKey(entry.id), PriceSorts(), true)
-        if not ok then
-            if HasLegacy() then LegacyPrice(entry) else Reset("error", L["The auction house did not accept the search."]) end
-        end
+        Dbg("Preis pruefen:", entry.name, "x" .. buy.qty, "(neue Schnittstelle)")
+        buy.sent, buy.resent, buy.waited = false, false, 0
+        SendModernSearch()
+        ModernPoll()
     else
+        Dbg("Preis pruefen:", entry.name, "x" .. buy.qty, "(alte Schnittstelle)")
         LegacyPrice(entry)
     end
 end
@@ -134,18 +165,85 @@ LegacyPrice = function(entry)
 end
 
 -- Moderne Schnittstelle: Massenware
+-- Preis aus den Suchergebnissen selbst ausrechnen (guenstigste zuerst, ohne eigene Angebote)
+local function LocalCommodityPrice(itemID, qty)
+    local get = C_AuctionHouse.GetCommoditySearchResultInfo
+    local n = C_AuctionHouse.GetNumCommoditySearchResults and C_AuctionHouse.GetNumCommoditySearchResults(itemID) or 0
+    if not get or n == 0 then return nil end
+    local left, total = qty, 0
+    for i = 1, n do
+        local ok, r = pcall(get, itemID, i)
+        if ok and type(r) == "table" and r.unitPrice then
+            local avail = math.max(0, (r.quantity or 0) - (r.numOwnerItems or 0))
+            local take = math.min(left, avail)
+            total, left = total + take * r.unitPrice, left - take
+            if left == 0 then break end
+        end
+    end
+    if left == qty then return nil end
+    return total, qty - left
+end
+
 local function OnCommodityResults(itemID)
     if buy.state ~= "pricing" or itemID ~= buy.itemID or buy.kind then return end
     local n = C_AuctionHouse.GetNumCommoditySearchResults and C_AuctionHouse.GetNumCommoditySearchResults(itemID) or 1
+    Dbg("Massenware-Ergebnisse:", n)
     if n == 0 then Reset("error", L["Nobody sells this right now."]) return end
     buy.kind = "commodity"
-    local ok = pcall(C_AuctionHouse.StartCommoditiesPurchase, itemID, buy.qty)
-    if not ok then Reset("error", L["The auction house did not accept the search."]) end
+    buy.localTotal, buy.localQty = LocalCommodityPrice(itemID, buy.qty)
+    buy.priceWait = 0
+    Dbg("eigene Rechnung:", buy.localTotal, "fuer", buy.localQty)
+    local ok, err = pcall(C_AuctionHouse.StartCommoditiesPurchase, itemID, buy.qty)
+    Dbg("StartCommoditiesPurchase", ok and "ok" or tostring(err))
+    if not ok and not buy.localTotal then Reset("error", L["The auction house did not accept the search."]) end
 end
+OnCommodityResultsFwd = OnCommodityResults
 
 local function OnCommodityPrice(unitPrice, totalPrice)
+    Dbg("COMMODITY_PRICE_UPDATED", unitPrice, totalPrice)
     if buy.state ~= "pricing" or buy.kind ~= "commodity" then return end
+    buy.serverPrice = true
     Confirmable(totalPrice, unitPrice, buy.qty)
+end
+
+-- Abfrage beobachten statt nur auf Ereignisse zu warten: manche Clients melden die Ergebnisse
+-- nicht (oder nicht so, wie erwartet). Alle 0,2 s: noch nicht gesendet -> senden, Ergebnisse da -> auswerten,
+-- Server nennt keinen Preis -> nach 2,5 s den selbst gerechneten nehmen.
+ModernPoll = function()
+    local acc = 0
+    modernFrame:SetScript("OnUpdate", function(self, dt)
+        if buy.state ~= "pricing" or buy.kind == "legacy" or buy.kind == "item" then self:SetScript("OnUpdate", nil) return end
+        acc = acc + (dt or 0)
+        if acc < 0.2 then return end
+        local step = acc
+        acc = 0
+        if buy.kind == "commodity" then
+            buy.priceWait = (buy.priceWait or 0) + step
+            if buy.priceWait >= 2.5 then
+                self:SetScript("OnUpdate", nil)
+                if buy.localTotal then
+                    Dbg("kein Preis vom Server – nehme eigene Rechnung")
+                    buy.serverPrice = false
+                    Confirmable(buy.localTotal, buy.localTotal / buy.localQty, buy.localQty)
+                    buy.qty = buy.localQty
+                end
+            end
+            return
+        end
+        buy.waited = (buy.waited or 0) + step
+        if not buy.sent then SendModernSearch() return end
+        local id = buy.itemID
+        local n = C_AuctionHouse.GetNumCommoditySearchResults and C_AuctionHouse.GetNumCommoditySearchResults(id) or 0
+        if n > 0 then OnCommodityResultsFwd(id) return end
+        local key = C_AuctionHouse.MakeItemKey(id)
+        local m = C_AuctionHouse.GetNumItemSearchResults and C_AuctionHouse.GetNumItemSearchResults(key) or 0
+        if m > 0 then OnItemResultsFwd(key) return end
+        if buy.waited > 3 and not buy.resent then
+            buy.resent = true
+            Dbg("keine Ergebnisse – frage noch einmal")
+            SendModernSearch()
+        end
+    end)
 end
 
 -- Moderne Schnittstelle: Einzelangebote (guenstigster Preis je Stueck, keine eigenen)
@@ -167,6 +265,7 @@ local function OnItemResults(itemKey)
     buy.auctionID, buy.buyout = best.r.auctionID, best.r.buyoutAmount
     Confirmable(best.r.buyoutAmount, best.per, best.r.quantity or 1)
 end
+OnItemResultsFwd = OnItemResults
 
 -- Alte Schnittstelle: guenstigster Stapel je Stueck, nicht der eigene
 local function OnLegacyList()
@@ -215,6 +314,15 @@ function ns.BuyConfirm()
     end
     if buy.state ~= "buying" then return end -- schon erledigt
     Changed()
+    Dbg("Kauf abgeschickt:", buy.kind, ok and "ok" or tostring(err))
+    if buy.kind == "commodity" then
+        local token = buy.token
+        C_Timer.After(TIMEOUT, function()
+            if buy.state == "buying" and buy.token == token then
+                Reset("error", L["No confirmation from the auction house. Check your mailbox before buying again."])
+            end
+        end)
+    end
     if buy.kind ~= "commodity" then
         -- Einzelkauf meldet sich nicht in jedem Client: ohne Fehlermeldung nach kurzer Zeit als abgeschickt werten
         local token = buy.token
@@ -243,11 +351,13 @@ local ev = CreateFrame("Frame")
 for _, e in ipairs({ "COMMODITY_SEARCH_RESULTS_UPDATED", "COMMODITY_PRICE_UPDATED", "COMMODITY_PRICE_UNAVAILABLE",
     "COMMODITY_PURCHASE_SUCCEEDED", "COMMODITY_PURCHASE_FAILED", "ITEM_SEARCH_RESULTS_UPDATED",
     "AUCTION_ITEM_LIST_UPDATE", "AUCTION_HOUSE_CLOSED", "AUCTION_HOUSE_PURCHASE_COMPLETED",
-    "UI_ERROR_MESSAGE", "AUCTION_HOUSE_SHOW_ERROR" }) do
+    "UI_ERROR_MESSAGE", "AUCTION_HOUSE_SHOW_ERROR", "COMMODITY_SEARCH_RESULTS_ADDED", "ITEM_SEARCH_RESULTS_ADDED",
+    "AUCTION_HOUSE_THROTTLED_SYSTEM_READY" }) do
     pcall(ev.RegisterEvent, ev, e)
 end
 ev:SetScript("OnEvent", function(_, event, a, b)
-    if event == "COMMODITY_SEARCH_RESULTS_UPDATED" then
+    if ns.debugAH and buy.state ~= "idle" then Dbg(event, type(a) == "table" and ("itemID " .. tostring(a.itemID)) or a, b) end
+    if event == "COMMODITY_SEARCH_RESULTS_UPDATED" or event == "COMMODITY_SEARCH_RESULTS_ADDED" then
         OnCommodityResults(a)
     elseif event == "COMMODITY_PRICE_UPDATED" then
         OnCommodityPrice(a, b)
@@ -274,7 +384,9 @@ ev:SetScript("OnEvent", function(_, event, a, b)
         end
     elseif event == "COMMODITY_PURCHASE_FAILED" then
         if buy.state == "buying" then Reset("error", L["Purchase failed."]) end
-    elseif event == "ITEM_SEARCH_RESULTS_UPDATED" then
+    elseif event == "AUCTION_HOUSE_THROTTLED_SYSTEM_READY" then
+        if buy.state == "pricing" and buy.kind == nil and not buy.sent then SendModernSearch() end
+    elseif event == "ITEM_SEARCH_RESULTS_UPDATED" or event == "ITEM_SEARCH_RESULTS_ADDED" then
         OnItemResults(a)
     elseif event == "AUCTION_ITEM_LIST_UPDATE" then
         OnLegacyList()

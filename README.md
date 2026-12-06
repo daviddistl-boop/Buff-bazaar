@@ -67,6 +67,7 @@ Uses only the public `OneForAll_API` (version 1, see [docs/OneForAll_API.md](doc
 - `/bazaar scan` – scan the auction house (it must be open)
 - `/bazaar all` – show everything / only what helps your class
 - `/bazaar check <item link or ID>` – how Buff Bazaar reads an item (to report wrong effects)
+- `/bazaar debug` – show what the auction house answers while checking a price or buying
 
 ## Development
 - `lua5.1 tests/run.lua` – tests outside the game (effect parsing in English and German, list, OneForAll registration, scan)

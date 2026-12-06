@@ -230,4 +230,5 @@ if LOCALE == "deDE" then
     L["Strongest only"] = "Nur stärkste"
     L["Per group only the strongest items you can use – no level 5 scrolls at level 30. Weaker ones that last longer stay, so do items you own."] = "Je Gruppe nur die stärksten Gegenstände, die du benutzen kannst – keine Level-5-Rollen mit Level 30. Schwächere, die länger wirken, bleiben stehen; was du schon hast, auch."
     L["No level 5 scrolls at level 30: per group only the strongest – for each duration."] = "Keine Level-5-Rollen mit Level 30: je Gruppe nur die stärksten – für jede Dauer."
+    L["No confirmation from the auction house. Check your mailbox before buying again."] = "Keine Bestätigung vom Auktionshaus. Schau in den Briefkasten, bevor du noch einmal kaufst."
 end

@@ -490,6 +490,9 @@ SlashCmdList.BUFFBAZAAR = function(msg)
         ns.S.showAll = not ns.S.showAll
         ns.Print(ns.S.showAll and L["Showing everything."] or L["Showing only what helps your class."])
         ns.SettingsChanged()
+    elseif cmd == "debug" then
+        ns.debugAH = not ns.debugAH
+        ns.Print(ns.debugAH and "Debug: AH-Ereignisse werden im Chat gezeigt (/bazaar debug = aus)." or "Debug aus.")
     elseif cmd == "help" then
         ns.Print("/bazaar – " .. L["open the list"])
         ns.Print("/bazaar scan – " .. L["scan the auction house (it must be open)"])

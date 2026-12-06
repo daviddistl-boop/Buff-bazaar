@@ -10,9 +10,11 @@
 - Clicking an item always fills in the amount still missing for the group's target (otherwise 1).
 - Bought items that are still in the mail count towards your stock, so nothing is bought twice. Opening the mailbox
   corrects the count.
-- Fix: "The auction house did not answer" in clients that know parts of the new auction house API but show the
-  classic auction house window (WoW Forever). Buff Bazaar now follows the window that is actually open, and falls
-  back to the classic way if the new one stays silent. This also affects "Scan AH".
+- Fix: "The auction house did not answer". The price check no longer relies only on auction house events: it waits
+  until the auction house accepts queries, asks again if nothing comes back, picks up the results itself and, if the
+  server names no total, adds up the cheapest offers itself (without your own). It follows the window that is open
+  (new or classic auction house).
+- `/bazaar debug` shows in the chat what the auction house answers while checking a price or buying.
 - New: "Strongest only" (on by default; checkbox above the list and in the settings): per group only the strongest
   items you can use – no level 5 scrolls at level 30. It works per duration: a weaker item that lasts longer
   (e.g. +5 for 1 hour next to +8 for 30 minutes) stays. Items you own and items for the next levels stay visible.
