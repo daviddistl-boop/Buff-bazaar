@@ -262,4 +262,15 @@ if LOCALE == "deDE" then
     L["Weapon oils and stones"] = "Waffenöle und -steine"
     L["Bar position"] = "Position der Leiste"
     L["Reset"] = "Zurücksetzen"
+    -- eigenstaendig: Einstellungsseite, Minimap-Knopf
+    L["General"] = "Allgemein"
+    L["Settings"] = "Einstellungen"
+    L["settings"] = "Einstellungen"
+    L["Minimap button"] = "Minimap-Knopf"
+    L["minimap button on/off"] = "Minimap-Knopf an/aus"
+    L["Click: open the list. Right-click: scan the auction house (when open), otherwise these settings."] = "Klick: Liste öffnen. Rechtsklick: Auktionshaus scannen (wenn offen), sonst diese Einstellungen."
+    L["Right-click: settings"] = "Rechtsklick: Einstellungen"
+    L["Drag: move"] = "Ziehen: verschieben"
+    L["Not in combat."] = "Nicht im Kampf."
+    L["on"] = "an"
 end

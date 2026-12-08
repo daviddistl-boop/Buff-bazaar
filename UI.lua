@@ -1,5 +1,6 @@
 -- Buff Bazaar – Liste
--- Wird in die Plugin-Seite von OneForAll gebaut (Plugin.lua) oder, ohne OneForAll, in ein eigenes Fenster.
+-- Wird in das eigene Fenster gebaut (/bazaar, Minimap-Knopf) und, wenn OneForAll installiert ist, zusaetzlich in
+-- dessen Plugin-Seite (Plugin.lua).
 -- Aufbau: Kopfzeile (Status, Knoepfe) | Spaltenkoepfe | einklappbare Gruppen je Wirkung wie bei den Cheap Upgrades.
 
 local ADDON, ns = ...
@@ -602,7 +603,7 @@ function ns.AskTarget(g)
 end
 
 ---------------------------------------------------------------------------
--- Eigenes Fenster (nur ohne OneForAll)
+-- Eigenes Fenster
 ---------------------------------------------------------------------------
 local standalone
 function ns.OpenStandalone()
@@ -618,6 +619,19 @@ function ns.OpenStandalone()
         f:SetFrameStrata("HIGH")
         if f.TitleText then f.TitleText:SetText("Buff Bazaar " .. ns.VERSION) end
         tinsert(UISpecialFrames, "BuffBazaarFrame")
+        -- Zahnrad: Einstellungen
+        local gear = CreateFrame("Button", nil, f)
+        gear:SetSize(16, 16)
+        gear:SetPoint("TOPRIGHT", -28, -4)
+        gear:SetNormalTexture("Interface\Buttons\UI-OptionsButton")
+        gear:SetHighlightTexture("Interface\Buttons\UI-Common-MouseHilight", "ADD")
+        gear:SetScript("OnClick", function() f:Hide() ns.OpenSettings() end)
+        gear:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:AddLine(L["Settings"])
+            GameTooltip:Show()
+        end)
+        gear:SetScript("OnLeave", GameTooltip_Hide)
         local inner = CreateFrame("Frame", nil, f)
         inner:SetPoint("TOPLEFT", 4, -24)
         inner:SetPoint("BOTTOMRIGHT", -4, 4)
@@ -630,10 +644,5 @@ function ns.OpenStandalone()
 end
 
 function ns.Open()
-    local api = ns.OFA()
-    if api and ns.panelRegistered and type(api.OpenPanel) == "function" then
-        local ok, res = pcall(api.OpenPanel, "buffbazaar_main")
-        if ok and res ~= false then return end
-    end
     ns.OpenStandalone()
 end

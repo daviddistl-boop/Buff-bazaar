@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.0
+- Buff Bazaar is now a standalone addon. OneForAll is no longer needed – if you use it, the plugin page, settings page
+  and info bar element are still there.
+- New: own settings page under *Options → AddOns → Buff Bazaar* (also `/bazaar config` and the gear in the window) –
+  the same settings as in OneForAll.
+- New: minimap button. Click opens the list, right-click scans the auction house (when open) or opens the settings,
+  drag moves it. Hide it in the settings or with `/bazaar minimap`.
+- `/bazaar` always opens Buff Bazaar's own window.
+- License: MIT (before: The Unlicense).
+
 ## 0.8.0
 - New: buff bar. A small bar with the elixirs and flasks, scrolls, food and weapon oils/stones from your bags –
   one click uses them (oils and stones go on your main hand). An item only shows up when it is stronger than a buff

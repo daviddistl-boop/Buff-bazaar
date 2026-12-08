@@ -1,12 +1,12 @@
 # Buff Bazaar – Your consumables & enhancements shop
 
-*Text für die CurseForge-Projektseite (Beschreibung, Editor auf Markdown stellen). Englisch zuerst, darunter Deutsch. Stand: 0.8.0.*
+*Text für die CurseForge-Projektseite (Beschreibung, Editor auf Markdown stellen). Englisch zuerst, darunter Deutsch. Stand: 0.9.0.*
 
 ---
 
 **Which potions, elixirs, scrolls and enhancements on the auction house are best for me – and which are the best value?**
 
-Buff Bazaar looks at everything the auction house offers to make your character stronger for a while – and tells you what's worth buying. Made for WoW Forever, as a plugin page for **OneForAll** (works without it, too).
+Buff Bazaar looks at everything the auction house offers to make your character stronger for a while – and tells you what's worth buying. Made for WoW Forever – a **standalone addon** with its own window, settings and minimap button. Uses **OneForAll** as a plugin page if you have it (optional).
 
 ### What it shows
 - **Potions, elixirs, flasks and scrolls**, grouped by effect: healing, mana, Strength, Agility, Stamina, Intellect, Spirit, attack power, spell damage, healing power, armor, fire/frost/… protection, resistances and more.
@@ -32,19 +32,23 @@ A **Buff Bazaar** tab at the bottom of the auction house: pick an item – the m
 - **Own scan** – one click on *Scan AH* reads every consumable and enhancement.
 - **Auctionator** or **TradeSkillMaster** – used automatically if installed.
 
-### Works with OneForAll
-Uses OneForAll's public plugin API: a page in the *3rd party plugins* tab, a settings page in OneForAll's look and an info bar element. OneForAll's alchemy recipes add new WoW Forever potions automatically. Without OneForAll, `/bazaar` opens its own window.
+### Window, settings, minimap button
+`/bazaar` or the **minimap button** opens the list. Settings: *Options → AddOns → Buff Bazaar*, `/bazaar config` or the gear in the window. Right-click the minimap button to scan the auction house.
+
+### OneForAll (optional)
+Not needed. If you use OneForAll, Buff Bazaar also adds a page to its *3rd party plugins* tab, a settings page in OneForAll's look and an info bar element, and OneForAll's alchemy recipes add new WoW Forever potions automatically.
 
 ### Commands
 - `/bazaar` – open the list
 - `/bazaar scan` – scan the auction house
 - `/bazaar all` – show everything / only what helps your class
+- `/bazaar config` – settings; `/bazaar minimap` – minimap button on/off
 - `/bazaar bar` – buff bar on/off; `/bazaar bar lock|unlock|reset`
 - `/bazaar check <item>` – how Buff Bazaar reads an item
 
 Languages: English and German.
 
-**Free to use:** the code is public domain (The Unlicense) – OneForAll and anyone else may use, change and build on it, no credit needed.
+**License:** MIT.
 
 ---
 
@@ -52,7 +56,7 @@ Languages: English and German.
 
 **Welche Tränke, Elixiere, Rollen und Verstärkungen im Auktionshaus sind die besten für mich – und welche die preiswertesten?**
 
-Buff Bazaar schaut sich alles im Auktionshaus an, was deinen Charakter eine Zeit lang stärker macht, und sagt dir, was sich lohnt. Gemacht für WoW Forever, als Plugin-Seite für **OneForAll** (funktioniert auch ohne).
+Buff Bazaar schaut sich alles im Auktionshaus an, was deinen Charakter eine Zeit lang stärker macht, und sagt dir, was sich lohnt. Gemacht für WoW Forever – ein **eigenständiges Addon** mit eigenem Fenster, eigenen Einstellungen und Minimap-Knopf. Mit **OneForAll** gibt es zusätzlich eine Plugin-Seite (optional).
 
 ### Was es zeigt
 - **Tränke, Elixiere, Fläschchen und Rollen**, nach Wirkung sortiert: Heilung, Mana, Stärke, Beweglichkeit, Ausdauer, Intelligenz, Willenskraft, Angriffskraft, Zauberschaden, Heilung, Rüstung, Feuer-/Frost-/…schutz, Widerstände und mehr.
@@ -78,16 +82,20 @@ Ein Reiter **Buff Bazaar** unten im Auktionshaus: Gegenstand wählen – die feh
 - **Eigener Scan** – ein Klick auf *AH scannen* liest alle Verbrauchsgüter und Verstärkungen.
 - **Auctionator** oder **TradeSkillMaster** – werden automatisch genutzt, wenn installiert.
 
-### Mit OneForAll
-Nutzt die öffentliche Plugin-Schnittstelle von OneForAll: eine Seite im Tab *3rd party plugins*, eine Einstellungsseite im OneForAll-Look und ein Element für die Infoleiste. Über die Alchemie-Rezepte von OneForAll kommen neue WoW-Forever-Tränke automatisch dazu. Ohne OneForAll öffnet `/bazaar` ein eigenes Fenster.
+### Fenster, Einstellungen, Minimap-Knopf
+`/bazaar` oder der **Minimap-Knopf** öffnet die Liste. Einstellungen: *Optionen → AddOns → Buff Bazaar*, `/bazaar config` oder das Zahnrad im Fenster. Rechtsklick auf den Minimap-Knopf scannt das Auktionshaus.
+
+### OneForAll (optional)
+Nicht nötig. Wenn du OneForAll nutzt, kommt dort zusätzlich eine Seite im Tab *3rd party plugins*, eine Einstellungsseite im OneForAll-Look und ein Element für die Infoleiste dazu, und über die Alchemie-Rezepte von OneForAll kommen neue WoW-Forever-Tränke automatisch dazu.
 
 ### Befehle
 - `/bazaar` – Liste öffnen
 - `/bazaar scan` – Auktionshaus scannen
 - `/bazaar all` – alles zeigen / nur, was deiner Klasse hilft
+- `/bazaar config` – Einstellungen; `/bazaar minimap` – Minimap-Knopf an/aus
 - `/bazaar bar` – Buff-Leiste an/aus; `/bazaar bar lock|unlock|reset`
 - `/bazaar check <Gegenstand>` – wie Buff Bazaar einen Gegenstand liest
 
 Sprachen: Englisch und Deutsch.
 
-**Frei verwendbar:** Der Code ist gemeinfrei (The Unlicense) – OneForAll und alle anderen dürfen ihn verwenden, ändern und darauf aufbauen, ohne Namensnennung.
+**Lizenz:** MIT.

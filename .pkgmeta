@@ -10,7 +10,6 @@ ignore:
 
 # Wird bei jedem automatischen Upload als optionale Abhaengigkeit eingetragen
 optional-dependencies:
-  - oneforall-forever
   - auctionator
 
 manual-changelog:

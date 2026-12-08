@@ -33,6 +33,7 @@ local DEFAULTS = {
         hideEmpty = true, point = false,
         rows = { elixir = true, scroll = true, food = true, weapon = true },
     },
+    minimap = { hide = false, angle = 200 }, -- Knopf am Minimap-Rand (Winkel in Grad)
     types = { potion = true, elixir = true, flask = true, scroll = true, weapon = true, shield = true, armorkit = true },
 }
 
@@ -429,6 +430,8 @@ end
 function ns.SettingsChanged()
     ns.RequestRefresh()
     if ns.QueueBuffBar then ns.QueueBuffBar() end
+    if ns.RefreshSettingsPanel then ns.RefreshSettingsPanel() end
+    if ns.UpdateMinimapButton then ns.UpdateMinimapButton() end
     local api = ns.OFA()
     if api and ns.settingsRegistered and type(api.RefreshPanel) == "function" then
         pcall(api.RefreshPanel, "buffbazaar_settings")
@@ -517,6 +520,12 @@ SlashCmdList.BUFFBAZAAR = function(msg)
         else b.enabled = not b.enabled end
         ns.Print(L["Buff bar"] .. ": " .. (b.enabled and (b.locked and L["on, locked"] or L["on, unlocked – drag to move"]) or L["off"]))
         if ns.UpdateBuffBar then ns.UpdateBuffBar() end
+    elseif cmd == "config" or cmd == "settings" or cmd == "options" or cmd == "einstellungen" then
+        ns.OpenSettings()
+    elseif cmd == "minimap" then
+        ns.S.minimap.hide = not ns.S.minimap.hide
+        ns.Print(L["Minimap button"] .. ": " .. (ns.S.minimap.hide and L["off"] or L["on"]))
+        ns.SettingsChanged()
     elseif cmd == "debug" then
         ns.debugAH = not ns.debugAH
         ns.Print(ns.debugAH and "Debug: AH-Ereignisse werden im Chat gezeigt (/bazaar debug = aus)." or "Debug aus.")
@@ -527,6 +536,8 @@ SlashCmdList.BUFFBAZAAR = function(msg)
         ns.Print("/bazaar all – " .. L["show everything / only what helps your class"])
         ns.Print("/bazaar check <item> – " .. L["how Buff Bazaar reads an item"])
         ns.Print("/bazaar bar [lock|unlock|reset] – " .. L["buff bar on/off, lock, reset position"])
+        ns.Print("/bazaar config – " .. L["settings"])
+        ns.Print("/bazaar minimap – " .. L["minimap button on/off"])
     else
         ns.Open()
     end

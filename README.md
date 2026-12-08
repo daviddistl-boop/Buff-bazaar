@@ -4,9 +4,9 @@
 
 **Which potions, elixirs, flasks, scrolls and enhancements on the auction house are best for me – and which are the best value?**
 
-A plugin page for [OneForAll](https://www.curseforge.com/wow/addons/oneforall-forever) on WoW Forever, built like its *Cheap Upgrades*:
-one list, grouped and collapsible, with the best and the cheapest choice marked.
-It also works without OneForAll (own window via `/bazaar`).
+A standalone addon for WoW Forever: one list, grouped and collapsible, with the best and the cheapest choice marked –
+in its own window (`/bazaar` or the minimap button), with its own settings (*Options → AddOns → Buff Bazaar*).
+If you use [OneForAll](https://www.curseforge.com/wow/addons/oneforall-forever), it also shows up there as a plugin page (optional).
 
 Languages: English and German (follows your game client).
 
@@ -51,7 +51,7 @@ food with "Well Fed"; oils and stones disappear while your main hand already has
 changes to click buttons there). Drag to move, right-click to lock. `/bazaar bar [lock|unlock|reset]`.
 
 ## Prices
-Like OneForAll's Cheap Upgrades:
+Price sources:
 1. **Own scan** – open the auction house and press **Scan AH** (or `/bazaar scan`).
    It reads the lowest price of every consumable and item enhancement, plus a search for each kind of enhancement.
 2. **Auctionator** (its public API)
@@ -61,11 +61,17 @@ Like OneForAll's Cheap Upgrades:
 
 ## How it knows what an item does
 It reads the item's "Use:" text from the tooltip (English and German), so new WoW Forever items work without anyone
-maintaining a list. The candidates come from OneForAll's alchemy recipes (`OneForAll_API.GetRecipes("Alchemy")`),
-a starter list (all scrolls and common potions), your bags and the auction house scan.
+maintaining a list. The candidates come from a starter list (all scrolls and common potions), your bags, the auction house scan and – if installed – OneForAll's alchemy recipes.
 
-## OneForAll
-Uses only the public `OneForAll_API` (version 1, see [docs/OneForAll_API.md](docs/OneForAll_API.md)):
+## Window, settings and minimap button
+- `/bazaar` or the **minimap button** opens the list in its own window; the gear in the title bar opens the settings.
+- **Settings:** *Options → AddOns → Buff Bazaar* or `/bazaar config`.
+- **Minimap button:** click opens the list, right-click scans the auction house (when open) or opens the settings,
+  drag moves it around the minimap. `/bazaar minimap` or the settings hide it.
+
+## OneForAll (optional)
+Not needed. If it is installed, Buff Bazaar also uses its public `OneForAll_API` (version 1, see
+[docs/OneForAll_API.md](docs/OneForAll_API.md)):
 - page **Buffs & enhancements** in the *3rd party plugins* tab (jigsaw symbol)
 - page **Buff Bazaar settings** in OneForAll's look
 - an element for the info bar (info bar → right-click → *Other addons*): click opens the list, right-click scans
@@ -74,6 +80,9 @@ Uses only the public `OneForAll_API` (version 1, see [docs/OneForAll_API.md](doc
 - `/bazaar` or `/buffbazaar` – open the list
 - `/bazaar scan` – scan the auction house (it must be open)
 - `/bazaar all` – show everything / only what helps your class
+- `/bazaar config` – settings
+- `/bazaar minimap` – minimap button on/off
+- `/bazaar bar [lock|unlock|reset]` – buff bar on/off, lock, reset position
 - `/bazaar check <item link or ID>` – how Buff Bazaar reads an item (to report wrong effects)
 - `/bazaar debug` – show what the auction house answers while checking a price or buying
 
@@ -83,6 +92,5 @@ Uses only the public `OneForAll_API` (version 1, see [docs/OneForAll_API.md](doc
 - Release: see [RELEASE.md](RELEASE.md)
 
 ## License
-Public domain ([The Unlicense](LICENSE)): use, change, copy or build on the code however you like –
-also in OneForAll or any other addon, no credit needed.
+[MIT](LICENSE): use, change and share the code freely, as long as the copyright and license notice stay with it.
 (Exception: `docs/OneForAll_API.md` is OneForAll's own documentation, included for reference.)

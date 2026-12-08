@@ -1,9 +1,9 @@
 ## Interface: 16001
 ## Title: Buff Bazaar
-## Notes: The best and cheapest potions, elixirs, flasks, scrolls and weapon, shield and armor enhancements on the auction house for your character – with a buy tab in the auction house. Plugin page for OneForAll.
-## Notes-deDE: Die besten und günstigsten Tränke, Elixiere, Fläschchen, Rollen sowie Waffen-, Schild- und Rüstungsverstärkungen im Auktionshaus für deinen Charakter – mit Kauf-Reiter im Auktionshaus. Plugin-Seite für OneForAll.
+## Notes: The best and cheapest potions, elixirs, flasks, scrolls and weapon, shield and armor enhancements on the auction house for your character – with a buy tab in the auction house and a buff bar. Works on its own; optional page in OneForAll.
+## Notes-deDE: Die besten und günstigsten Tränke, Elixiere, Fläschchen, Rollen sowie Waffen-, Schild- und Rüstungsverstärkungen im Auktionshaus für deinen Charakter – mit Kauf-Reiter im Auktionshaus und Buff-Leiste. Eigenständig; optional als Seite in OneForAll.
 ## Author: Wcked Larry
-## Version: 0.8.0
+## Version: 0.9.0
 ## X-Curse-Project-ID: 1855849
 ## Category: Auction House
 ## Category-deDE: Auktionshaus
@@ -21,4 +21,6 @@ UI.lua
 Buy.lua
 AuctionTab.lua
 BuffBar.lua
+Settings.lua
+Minimap.lua
 Plugin.lua
