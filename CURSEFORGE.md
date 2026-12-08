@@ -1,6 +1,6 @@
 # Buff Bazaar – Your consumables & enhancements shop
 
-*Text für die CurseForge-Projektseite (Beschreibung, Editor auf Markdown stellen). Englisch zuerst, darunter Deutsch. Stand: 0.14.0.*
+*Text für die CurseForge-Projektseite (Beschreibung, Editor auf Markdown stellen). Englisch zuerst, darunter Deutsch. Stand: 0.15.0.*
 
 ---
 
@@ -16,6 +16,8 @@ Buff Bazaar looks at everything the auction house offers to make your character 
 - **Strongest only** – per group only the strongest items you can use, no level 5 scrolls at level 30. A weaker item that lasts longer stays.
 - **Minimum duration** (optional) – hide everything that lasts shorter, e.g. under 30 minutes. Instant potions stay.
 - **Main effect** per character – e.g. spell damage: only matching armor kits, weapon oils and food are restocked.
+- **Missing buff warning** – in dungeons, raids and at ready checks: elixir, food or weapon oil missing? The bar flashes.
+- **Restock with reagents** – what you craft cheaper is bought as reagents instead.
 - **In your character window** – hover Agility & co.: what the suggested item would add (new value, ≈ crit, armor …).
 - **Craft it yourself** – open your profession once: a hammer marks what's cheaper to craft from reagents than to buy.
 - **Cost per hour** – what an item costs for one hour of its effect, also as a sort mode.
@@ -71,6 +73,8 @@ Buff Bazaar schaut sich alles im Auktionshaus an, was deinen Charakter eine Zeit
 - **Nur die stärksten** – je Gruppe nur die stärksten Gegenstände, die du benutzen kannst, keine Level-5-Rollen auf Level 30. Ein schwächerer, der länger hält, bleibt.
 - **Mindestdauer** (optional) – blendet alles aus, was kürzer wirkt, z. B. unter 30 Minuten. Sofort wirkende Tränke bleiben.
 - **Schwerpunkt** je Charakter – z. B. Zauberschaden: nur passende Rüstungssets, Waffenöle und Essen werden aufgefüllt.
+- **Warnung „Buff fehlt“** – in Dungeon, Raid und beim Bereitschaftscheck: Fehlt Elixier, Essen oder Waffenöl? Die Leiste blinkt.
+- **Auffüllen mit Zutaten** – was du günstiger herstellst, wird als Zutaten gekauft.
 - **Im Charakterfenster** – über Beweglichkeit & Co. fahren: was der Vorschlag bringen würde (neuer Wert, ≈ Krit, Rüstung …).
 - **Selbst herstellen** – öffne einmal deinen Beruf: Ein Hammer markiert, was aus Zutaten günstiger ist als gekauft.
 - **Kosten je Stunde** – was ein Gegenstand für eine Stunde Wirkung kostet, auch als Sortierung.

@@ -1169,6 +1169,26 @@ do
     end
     eq("craft: entry cheaper to craft", found and found.craftCheaper, true)
     eq("craft: entry cost", found and found.craftCost, 604)
+    -- Alles auffuellen: 5 Elixiere fehlen, guenstiger selbst -> 10 Kraeuter (AH) und 5 Phiolen (Haendler)
+    local list, total, noPrice, extra = ns.RestockPlan({ stock = {
+        { label = "Agility", missing = 5, value = found, best = found, entries = { found } },
+    } })
+    eq("restock craft: one reagent line", #list, 1)
+    eq("restock craft: herbs from AH", list[1] and list[1].e.id, 992002)
+    eq("restock craft: herb qty", list[1] and list[1].qty, 10)
+    eq("restock craft: vial at vendor", extra.vendor[1] and extra.vendor[1].qty, 5)
+    eq("restock craft: crafted listed", extra.crafts[1] and extra.crafts[1].qty, 5)
+    eq("restock craft: total = herbs", total, 10 * 300)
+    -- Kraeuter schon in der Tasche: weniger kaufen
+    OWNED = { [992002] = { 4, 4 } }
+    list = ns.RestockPlan({ stock = { { label = "Agility", missing = 5, value = found, best = found, entries = { found } } } })
+    eq("restock craft: minus owned", list[1] and list[1].qty, 6)
+    OWNED = nil
+    -- ausgeschaltet: wie bisher das Elixier kaufen
+    ns.S.restockCraft = false
+    list = ns.RestockPlan({ stock = { { label = "Agility", missing = 5, value = found, best = found, entries = { found } } } })
+    eq("restock craft off: buy elixir", list[1] and list[1].e.id, 992001)
+    ns.S.restockCraft = true
     -- Zutat ohne Preis: keine Kosten, aber Rezept bekannt
     db.items[992002] = nil
     local c2, priced = ns.CraftCost(992001)
@@ -1185,6 +1205,24 @@ eq("scale percent", ns.ScaleLine("Increases critical strike chance by 3.7%.", 1.
 eq("scale integer", ns.ScaleLine("Increases armor by 80.", 1.2), "Increases armor by 96.")
 eq("scale german comma", ns.ScaleLine("um 3,7%", 2), "um 7,4%")
 eq("scale no number", ns.ScaleLine("Nothing here", 2), nil)
+
+-- Buff fehlt: kein Elixier, nicht satt, keine Waffe; Rolle nur, wenn eine bessere in der Tasche ist
+do
+    local plan = { elixir = { {} }, scroll = {}, food = {}, weapon = { {} } }
+    local miss = ns.MissingBuffs(plan, { wellFed = nil }, { active = false })
+    local rows = {}
+    for _, m in ipairs(miss) do rows[m.row] = m.inBag end
+    eq("missing: elixir in bag", rows.elixir, true)
+    eq("missing: food not in bag", rows.food, false)
+    eq("missing: no scroll warning", rows.scroll, nil)
+    eq("missing: weapon in bag", rows.weapon, true)
+    local text, urgent = ns.MissingText(miss)
+    eq("missing text urgent", urgent, true)
+    eq("missing text lists food as not in bags", text:find("Not in your bags", 1, true) ~= nil, true)
+    -- alles aktiv
+    miss = ns.MissingBuffs({ elixir = {}, scroll = {}, food = {}, weapon = {} }, { { src = "elixir" }, wellFed = 600 }, { active = true })
+    eq("missing: nothing", #miss, 0)
+end
 
 print = realPrint
 if os.getenv("VERBOSE") then for _, l in ipairs(print_buffer) do print(l) end end

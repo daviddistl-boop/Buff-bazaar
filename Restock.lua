@@ -39,14 +39,30 @@ function ns.RestockPick(g)
 end
 local Pick = ns.RestockPick
 
--- Einkaufsliste aus ns.BuildList(): { { e, qty, label, est }, ... }, geschaetzte Summe, Gruppen ohne Preis
+local function Count(id)
+    local f = (C_Item and C_Item.GetItemCount) or GetItemCount
+    return f and (f(id, true) or 0) or 0
+end
+
+-- Einkaufsliste aus ns.BuildList(): { { e, qty, label, est }, ... }, geschaetzte Summe, Gruppen ohne Preis und
+-- extra = { crafts = { { e, qty } } (selbst herstellen), vendor = { { id, name, qty, price } } (beim Haendler) }.
+-- Was du guenstiger selbst herstellst, kommt als Zutaten in die Liste (was du schon hast, wird abgezogen).
 function ns.RestockPlan(data)
     data = data or ns.BuildList()
     local list, total, noPrice = {}, 0, 0
+    local extra = { crafts = {}, vendor = {} }
+    local need, order = {}, {}
     for _, g in ipairs(data.stock or {}) do
         if g.missing and g.missing > 0 then
             local e = Pick(g)
-            if e then
+            if e and ns.S.restockCraft ~= false and e.craftCheaper and e.recipe then
+                local crafts = math.ceil(g.missing / math.max(1, e.recipe.n or 1))
+                extra.crafts[#extra.crafts + 1] = { e = e, qty = g.missing }
+                for _, r in ipairs(e.recipe.r) do
+                    if not need[r[1]] then need[r[1]] = 0 order[#order + 1] = r[1] end
+                    need[r[1]] = need[r[1]] + r[2] * crafts
+                end
+            elseif e then
                 list[#list + 1] = { e = e, qty = g.missing, label = g.label, est = e.price * g.missing }
                 total = total + e.price * g.missing
             else
@@ -54,14 +70,35 @@ function ns.RestockPlan(data)
             end
         end
     end
-    return list, total, noPrice
+    -- Zutaten: Haendler, wenn er guenstiger ist (oder es im AH keinen Preis gibt), sonst Auktionshaus
+    local vendorPrices = (ns.db and ns.db.vendor) or {}
+    for _, id in ipairs(order) do
+        local owned = Count(id)
+        local qty = need[id] - owned
+        if qty > 0 then
+            local d = ns.ItemData(id)
+            local name = d and d.name or ("#" .. id)
+            local v, p = vendorPrices[id], ns.GetPrice(id)
+            if v and (not p or v <= p) then
+                extra.vendor[#extra.vendor + 1] = { id = id, name = name, qty = qty, price = v }
+            elseif p then
+                local e = { id = id, name = name, price = p, usable = true, owned = owned, incoming = 0, kind = "reagent",
+                    show = "", minLevel = 0, quality = d and d.quality, icon = d and d.icon, link = d and d.link }
+                list[#list + 1] = { e = e, qty = qty, label = L["Reagent"] .. ": " .. name, est = p * qty }
+                total = total + p * qty
+            else
+                noPrice = noPrice + 1
+            end
+        end
+    end
+    return list, total, noPrice, extra
 end
 
 local function Redraw()
     if ns.OnBuyChanged then ns.OnBuyChanged() end
 end
 
-function ns.RestockText(list, total, noPrice)
+function ns.RestockText(list, total, noPrice, extra)
     local lines = { ns.Subst(L["Restock all: {n} items, about {total}."], { n = #list, total = ns.Money(total) }), " " }
     for i, it in ipairs(list) do
         if i > MAX_LINES then
@@ -71,6 +108,17 @@ function ns.RestockText(list, total, noPrice)
         local line = ns.Subst("{n}x {item} |cff999999– {est}|r", { n = it.qty, item = it.e.name, est = ns.Money(it.est) })
         if it.e.craftCheaper then line = line .. "  |cff66ccff" .. L["(cheaper to craft)"] .. "|r" end
         lines[#lines + 1] = line
+    end
+    extra = extra or {}
+    if extra.crafts and #extra.crafts > 0 then
+        local names = {}
+        for _, c in ipairs(extra.crafts) do names[#names + 1] = c.qty .. "x " .. c.e.name end
+        lines[#lines + 1] = "|cff66ccff" .. L["Craft yourself (reagents above)"] .. ": " .. table.concat(names, ", ") .. "|r"
+    end
+    if extra.vendor and #extra.vendor > 0 then
+        local names = {}
+        for _, v in ipairs(extra.vendor) do names[#names + 1] = v.qty .. "x " .. v.name .. " (" .. ns.Money(v.price * v.qty) .. ")" end
+        lines[#lines + 1] = "|cffffd100" .. L["Buy at a vendor"] .. ": " .. table.concat(names, ", ") .. "|r"
     end
     if noPrice and noPrice > 0 then
         lines[#lines + 1] = "|cff999999" .. ns.Subst(L["{n} groups without a price are left out."], { n = noPrice }) .. "|r"
@@ -131,13 +179,14 @@ end
 -- Abfrage zeigen; "Start" beginnt mit dem ersten Gegenstand
 function ns.RestockAsk()
     if R.active then return end
-    local list, total, noPrice = ns.RestockPlan()
+    local list, total, noPrice, extra = ns.RestockPlan()
     if #list == 0 then
+        if extra and #extra.vendor > 0 then ns.Print(ns.RestockText(list, total, noPrice, extra)) return end
         ns.Print(L["Nothing to restock – every group has what you want."])
         return
     end
     if not StaticPopup_Show then ns.RestockStart(list) return end
-    StaticPopup_Show("BUFFBAZAAR_RESTOCK", ns.RestockText(list, total, noPrice), nil, { list = list })
+    StaticPopup_Show("BUFFBAZAAR_RESTOCK", ns.RestockText(list, total, noPrice, extra), nil, { list = list })
 end
 
 if StaticPopupDialogs then

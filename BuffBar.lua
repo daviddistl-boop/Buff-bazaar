@@ -547,3 +547,102 @@ ev:SetScript("OnUpdate", function(_, dt)
     end
     if tick >= 10 then tick = 0 Queue() end
 end)
+
+---------------------------------------------------------------------------
+-- Warnung "Buff fehlt": beim Betreten eines Dungeons/Raids und beim Bereitschaftscheck
+---------------------------------------------------------------------------
+-- Was fehlt? { { row, label, inBag }, ... } – Elixier/Flaeschchen, Buff-Essen und Waffenoel, wenn keins wirkt;
+-- Rollen nur, wenn eine staerkere in der Tasche ist (Klassen-Buffs ersetzen sie oft)
+function ns.MissingBuffs(plan, active, weapon)
+    local rowsCfg = (B() and B().rows) or {}
+    local hasElixir = false
+    for _, a in ipairs(active or {}) do
+        if a.src == "elixir" or a.src == "flask" then hasElixir = true end
+    end
+    local out = {}
+    local function add(row, missing)
+        if missing and rowsCfg[row] ~= false then
+            out[#out + 1] = { row = row, label = ROW_LABEL[row], inBag = #((plan and plan[row]) or {}) > 0 }
+        end
+    end
+    add("elixir", not hasElixir)
+    add("scroll", #((plan and plan.scroll) or {}) > 0)
+    add("food", not (active and active.wellFed))
+    add("weapon", not (weapon and weapon.active))
+    return out
+end
+
+-- Text der Warnung: was du dabei hast (benutzen!) und was gar nicht dabei ist (nur Elixier und Essen)
+function ns.MissingText(missing)
+    local have, none = {}, {}
+    for _, m in ipairs(missing) do
+        if m.inBag then have[#have + 1] = m.label
+        elseif m.row == "elixir" or m.row == "food" then none[#none + 1] = m.label end
+    end
+    local text
+    if #have > 0 then text = L["Missing buffs"] .. ": " .. table.concat(have, ", ") end
+    if #none > 0 then
+        local part = L["Not in your bags"] .. ": " .. table.concat(none, ", ")
+        text = text and (text .. " – " .. part) or part
+    end
+    return text, #have > 0
+end
+
+local function FlashBar()
+    if not bar or not bar:IsShown() then return end
+    if not bar.flash then
+        bar.flash = bar:CreateTexture(nil, "OVERLAY")
+        bar.flash:SetAllPoints()
+        bar.flash:SetColorTexture(1, 0.45, 0.1, 0.35)
+    end
+    local n = 0
+    local function step()
+        n = n + 1
+        bar.flash:SetShown(n % 2 == 1)
+        if n < 8 then C_Timer.After(0.25, step) else bar.flash:Hide() end
+    end
+    step()
+end
+
+function ns.CheckMissingBuffs(manual)
+    if not ns.S or (ns.S.warnMissing == false and not manual) then return end
+    if InCombat() then return end
+    local bag = BagCounts()
+    local items = {}
+    for id in pairs(bag) do items[#items + 1] = id end
+    for _, id in ipairs(ns.KNOWN_ITEMS or {}) do items[#items + 1] = id end
+    local active, weapon = ns.ActiveBuffs(ns.PlayerAuras(), items), WeaponState()
+    local text, urgent = ns.MissingText(ns.MissingBuffs(ns.BarPlan(bag, active, weapon), active, weapon))
+    if not text then
+        if manual then ns.Print(L["All buffs are active."]) end
+        return
+    end
+    ns.Print(text)
+    if urgent then
+        local shown = false
+        if RaidNotice_AddMessage and RaidWarningFrame and ChatTypeInfo and ChatTypeInfo["RAID_WARNING"] then
+            shown = pcall(RaidNotice_AddMessage, RaidWarningFrame, "Buff Bazaar: " .. text, ChatTypeInfo["RAID_WARNING"])
+        end
+        if not shown and UIErrorsFrame and UIErrorsFrame.AddMessage then UIErrorsFrame:AddMessage(text, 1, 0.5, 0.1) end
+        if ns.S.warnSound ~= false and PlaySound then
+            pcall(PlaySound, (SOUNDKIT and SOUNDKIT.RAID_WARNING) or 8959)
+        end
+        FlashBar()
+    end
+end
+
+local warn = CreateFrame("Frame")
+pcall(warn.RegisterEvent, warn, "PLAYER_ENTERING_WORLD")
+pcall(warn.RegisterEvent, warn, "READY_CHECK")
+warn:SetScript("OnEvent", function(_, event)
+    if event == "READY_CHECK" then
+        ns.CheckMissingBuffs()
+        return
+    end
+    -- in einen Dungeon/Raid gekommen: kurz warten, bis Auren und Taschen geladen sind
+    local inInstance, kind = false, nil
+    if IsInInstance then inInstance, kind = IsInInstance() end
+    if inInstance and (kind == "party" or kind == "raid") then
+        C_Timer.After(4, function() ns.CheckMissingBuffs() end)
+    end
+end)

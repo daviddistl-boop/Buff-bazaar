@@ -35,6 +35,8 @@ Languages: English and German (follows your game client).
 - **Preferred duration** (settings / *Stock*): when restocking, prefer items that last at least this long.
 - **Main effect** per character (settings): for armor kits, weapon oils/stones and food – where only one works at a
   time – only the matching effect gets a target and is restocked.
+- **Missing buff warning:** in dungeons, raids and at ready checks – elixir, food, weapon oil missing? (`/bazaar buffs`)
+- **Restock with reagents:** what you craft cheaper is restocked as reagents; vendor reagents are listed separately.
 - **Character window:** hover a primary stat to see what the suggested item would add (new value, ≈ crit, armor …).
 - **Craft it yourself:** open your profession window once – items that are cheaper to craft from reagents
   (auction house or vendor) get a hammer; the tooltip shows cost, difference and reagents.

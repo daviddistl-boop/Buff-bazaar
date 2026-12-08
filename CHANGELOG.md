@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.15.0
+- New: **missing buff warning**. Entering a dungeon or raid and at a ready check, Buff Bazaar checks elixir/flask,
+  buff food, weapon oil/stone and scrolls (only when a better one is in your bags). Missing ones you carry show as a
+  warning on screen and in the chat, the buff bar flashes and a sound plays; missing elixir or food you don't carry
+  is mentioned in the chat. `/bazaar buffs` checks any time. Settings: "Warn about missing buffs", "Warning sound".
+- New: **restock with reagents**. "Restock all" buys the reagents for what you craft cheaper yourself instead of the
+  item – minus what you already have. Vendor reagents (vials …) are listed as "Buy at a vendor".
+  Setting: "Restock: buy reagents instead".
+
 ## 0.14.0
 - New: **suggestions in the character window**. Hover Strength, Agility, Stamina, Intellect or Spirit: the tooltip
   shows the strongest (★) and best-value (€) item for it and matching buff food, with the new value – and, for the

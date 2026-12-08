@@ -29,6 +29,9 @@ local DEFAULTS = {
     ahTab         = true,    -- eigener Reiter "Buff Bazaar" im Auktionshaus
     quickBuy      = false,   -- AH-Reiter: Klick auf Zeile prueft den Preis, zweiter Klick kauft
     confirmBuy    = true,    -- vor dem Kauf nachfragen (Menge, Gesamtpreis, was danach im Vorrat fehlt)
+    warnMissing   = true,    -- Dungeon/Raid und Bereitschaftscheck: warnen, wenn Elixier, Essen, Waffenoel fehlen
+    warnSound     = true,    -- ... mit Ton
+    restockCraft  = true,    -- Alles auffuellen: was du guenstiger herstellst, als Zutaten kaufen
     statTips      = true,    -- Charakterfenster: Vorschlaege im Tooltip von Staerke, Beweglichkeit ...
     showCraft     = true,    -- zeigen, wenn Selbst-Herstellen guenstiger ist (Rezepte aus dem Berufsfenster)
     ahOpenTab     = false,   -- beim Oeffnen des AH gleich diesen Reiter zeigen
@@ -312,7 +315,7 @@ function ns.GroupLabel(kind)
         heal = L["Healing potions"], mana = L["Mana potions"], heal_mana = L["Health and mana"],
         mp5 = L["Mana regeneration"], rage = L["Rage"], maxhp = L["Maximum health"], maxmana = L["Maximum mana"],
         ap = L["Attack power"], sp = L["Spell damage"], healing = L["Healing power"], armor = L["Armor"],
-        absorb = L["Damage absorption"], xp = L["Experience"], fishing = L["Fishing"], other = L["Other"],
+        absorb = L["Damage absorption"], xp = L["Experience"], fishing = L["Fishing"], reagent = L["Reagent"], other = L["Other"],
     }
     return names[kind] or kind
 end
@@ -637,6 +640,8 @@ SlashCmdList.BUFFBAZAAR = function(msg)
         if ns.UpdateBuffBar then ns.UpdateBuffBar() end
     elseif cmd == "config" or cmd == "settings" or cmd == "options" or cmd == "einstellungen" then
         ns.OpenSettings()
+    elseif cmd == "buffs" or cmd == "fehlt" then
+        if ns.CheckMissingBuffs then ns.CheckMissingBuffs(true) end
     elseif cmd == "minimap" then
         ns.S.minimap.hide = not ns.S.minimap.hide
         ns.Print(L["Minimap button"] .. ": " .. (ns.S.minimap.hide and L["off"] or L["on"]))
@@ -652,6 +657,7 @@ SlashCmdList.BUFFBAZAAR = function(msg)
         ns.Print("/bazaar check <item> – " .. L["how Buff Bazaar reads an item"])
         ns.Print("/bazaar bar [lock|unlock|reset] – " .. L["buff bar on/off, lock, reset position"])
         ns.Print("/bazaar config – " .. L["settings"])
+        ns.Print("/bazaar buffs – " .. L["which buffs are missing"])
         ns.Print("/bazaar minimap – " .. L["minimap button on/off"])
     else
         ns.Open()
