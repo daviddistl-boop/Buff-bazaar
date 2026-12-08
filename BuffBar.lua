@@ -125,6 +125,18 @@ local function ActiveAmount(active, kind, itype, rebuffSec)
     return best
 end
 
+-- Restzeit (Sek.) eines gleich auslaufenden Buffs, der mindestens so stark ist wie der Gegenstand – also der Grund,
+-- warum der Gegenstand schon jetzt angeboten wird; nil, wenn der Gegenstand ohnehin staerker ist
+local function ExpiringLeft(active, kind, itype, amount, rebuffSec)
+    local left
+    for _, a in ipairs(active) do
+        if a.kind == kind and Blocks(a.src, itype) and a.left and a.left <= rebuffSec and a.amount >= amount then
+            left = math.max(left or 0, a.left)
+        end
+    end
+    return left
+end
+
 ---------------------------------------------------------------------------
 -- Plan: welche Knoepfe in welcher Zeile?
 ---------------------------------------------------------------------------
@@ -186,16 +198,22 @@ function ns.BarPlan(bag, active, weapon, opts)
     for _, r in ipairs(ROWS) do plan[r] = {} end
     for _, b in pairs(best) do
         local show = true
+        b.left = nil -- Restzeit des Buffs, der gleich auslaeuft (wird auf dem Knopf angezeigt)
         if b.row == "food" then
-            if active.wellFed and active.wellFed > rebuff then show = false end
+            if active.wellFed and active.wellFed > rebuff then show = false
+            elseif active.wellFed then b.left = active.wellFed end
         elseif b.row == "weapon" then
             -- die Waffenhand traegt nur eine Verzauberung: solange eine wirkt (und nicht gleich auslaeuft),
             -- braucht es keinen Stein und kein Oel – egal welche Art und ob ihre Staerke lesbar ist
-            if weapon and weapon.active and (weapon.left or 0) > rebuff then
-                show = false
+            if weapon and weapon.active then
+                if (weapon.left or 0) > rebuff then show = false else b.left = weapon.left end
             end
         else
-            if b.eff.amount <= ActiveAmount(active, b.eff.kind, b.eff.type, rebuff) then show = false end
+            if b.eff.amount <= ActiveAmount(active, b.eff.kind, b.eff.type, rebuff) then
+                show = false
+            else
+                b.left = ExpiringLeft(active, b.eff.kind, b.eff.type, b.eff.amount, rebuff)
+            end
         end
         if show then table.insert(plan[b.row], b) end
     end
@@ -296,6 +314,13 @@ local function Button(i)
     b.count:SetPoint("BOTTOMRIGHT", -3, 2)
     b.cd = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
     b.cd:SetAllPoints()
+    -- Restzeit des Buffs, der gleich auslaeuft (ueber dem Abklingzeit-Schatten)
+    local over = CreateFrame("Frame", nil, b)
+    over:SetAllPoints()
+    over:SetFrameLevel((b.cd:GetFrameLevel() or b:GetFrameLevel() or 1) + 1)
+    b.timer = over:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+    b.timer:SetPoint("TOP", 0, -2)
+    b.timer:SetTextColor(1, 0.82, 0)
     b:SetScript("OnEnter", ButtonTooltip)
     b:SetScript("OnLeave", GameTooltip_Hide)
     buttons[i] = b
@@ -310,6 +335,24 @@ local function Label(i)
     fs:SetWidth(LABEL_W)
     labels[i] = fs
     return fs
+end
+
+-- "1:45", unter einer Minute "45"
+local function LeftText(sec)
+    sec = math.max(0, math.floor(sec + 0.5))
+    if sec < 60 then return tostring(sec) end
+    return string.format("%d:%02d", math.floor(sec / 60), sec % 60)
+end
+ns.BarLeftText = LeftText
+
+local function UpdateTimers()
+    local now = Now()
+    for _, b in ipairs(buttons) do
+        if b.expires and b:IsShown() then
+            local left = b.expires - now
+            if left > 0 then b.timer:SetText(LeftText(left)) else b.timer:SetText("") end
+        end
+    end
 end
 
 local function UpdateCooldowns()
@@ -375,6 +418,8 @@ function ns.UpdateBuffBar()
                     b.border:Hide()
                 end
                 b.count:SetText(e.count > 1 and e.count or "")
+                b.expires = e.left and (Now() + e.left) or nil
+                b.timer:SetText(e.left and LeftText(e.left) or "")
                 b:Show()
                 x = x + BTN + GAP
             end
@@ -382,7 +427,7 @@ function ns.UpdateBuffBar()
             y = y - BTN - ROW_GAP
         end
     end
-    for i = n + 1, #buttons do buttons[i]:Hide() buttons[i].itemID = nil end
+    for i = n + 1, #buttons do buttons[i]:Hide() buttons[i].itemID = nil buttons[i].expires = nil end
     for i = li + 1, #labels do labels[i]:Hide() end
 
     if n == 0 then
@@ -505,8 +550,14 @@ ev:SetScript("OnEvent", function(_, event, unit)
 end)
 
 -- Restzeiten laufen ab, ohne dass ein Ereignis kommt: alle 10 s nachsehen
-local tick = 0
+-- und die angezeigten Restzeiten jede Viertelsekunde weiterzaehlen
+local tick, timerTick = 0, 0
 ev:SetScript("OnUpdate", function(_, dt)
     tick = tick + (dt or 0)
+    timerTick = timerTick + (dt or 0)
+    if timerTick >= 0.25 then
+        timerTick = 0
+        if bar and bar:IsShown() then UpdateTimers() end
+    end
     if tick >= 10 then tick = 0 Queue() end
 end)

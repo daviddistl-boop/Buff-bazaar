@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.2
+- Buff bar: when an item shows up because your buff runs out soon, the button shows how much time that buff has
+  left (e.g. 1:45), counting down. Works for scrolls, elixirs, food ("Well Fed") and weapon oils/stones.
+
 ## 0.9.1
 - Buff bar: scrolls, elixirs and food always go on yourself – even when you have a friendly player targeted
   (before, a scroll could buff your target instead of you).

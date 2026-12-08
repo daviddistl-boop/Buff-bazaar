@@ -907,6 +907,16 @@ do
     -- gleich starker Buff, laeuft gleich aus (1 Min. < 2 Min.): wieder zeigen
     p = Plan({ { name = "Stamina", text = "Increases Stamina by 8.", left = 60 } })
     eq("bar: expiring buff shows again", Ids(p.scroll), "991005,991001")
+    -- Restzeit des auslaufenden Buffs steht am Gegenstand, der ihn ersetzt; Intelligenz hat keinen Buff -> keine
+    local left = {}
+    for _, e in ipairs(p.scroll) do left[e.id] = e.left end
+    eq("bar: expiring left on stamina scroll", left[991001], 60)
+    eq("bar: no left without expiring buff", left[991005], nil)
+    -- schwaecherer Buff laeuft aus, Rolle ist ohnehin staerker -> keine Restzeit
+    p = Plan({ { name = "Stamina", text = "Increases Stamina by 4.", left = 60 } })
+    for _, e in ipairs(p.scroll) do if e.id == 991001 then eq("bar: no left when item is stronger anyway", e.left, nil) end end
+    eq("bar: left text", ns.BarLeftText(105), "1:45")
+    eq("bar: left text seconds", ns.BarLeftText(45), "45")
     -- satt: kein Essen
     p = Plan({ { name = "Well Fed", text = "Stamina and Spirit increased by 8.", left = 800 } })
     eq("bar: well fed hides food", Ids(p.food), "")
@@ -926,6 +936,7 @@ do
     -- laeuft gleich aus -> wieder zeigen
     wp = ns.BarPlan(wbag, {}, { active = true, left = 30, amount = 8 }, { level = 60 })
     eq("bar: weapon enchant expiring", Ids(wp.weapon), "991006")
+    eq("bar: weapon enchant left", wp.weapon[1] and wp.weapon[1].left, 30)
     wp = ns.BarPlan(wbag, {}, { active = false }, { level = 60 })
     eq("bar: weapon free", Ids(wp.weapon), "991006")
     -- Leiste aufbauen (ohne Fehler) und Slash-Befehl
