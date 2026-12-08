@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.15.4
+- Fix: the buff bar offered a weaker elixir while a stronger buff from another item was active (e.g. Agamaggan's
+  Might +10 Strength vs. Elixir of Ogre's Strength +8). Known class and world buffs (Fortitude, Arcane Intellect,
+  Mark of the Wild, blessings, Battle Shout, totems, armor spells, Warchief's Blessing, Songflower, Dire Maul and
+  Darkmoon buffs …) and buffs cast by other players still stack with elixirs; any other buff with a stat counts as
+  an item buff and replaces weaker elixirs and scrolls of the same effect.
+- Fix: in clients without C_TooltipInfo the buff bar could not read what your buffs do (e.g. "Increases Strength
+  by 10") and ignored them. It now reads them through a hidden tooltip.
+- New: `/bazaar auras` lists your buffs as the buff bar sees them (for bug reports).
+
 ## 0.15.3
 - Improvement tooltips are cleaner: one line per value, name on the left, "before » after" and the gain in green on
   the right. No more empty boxes (the arrow sign was missing in WoW's font).

@@ -290,6 +290,8 @@ if LOCALE == "deDE" then
     L["Any"] = "Egal"
     -- Buff fehlt / Zutaten
     L["Missing buffs"] = "Buff fehlt"
+    L["Your buffs as the buff bar sees them:"] = "Deine Buffs, wie die Buff-Leiste sie sieht:"
+    L["no text"] = "kein Text"
     L["Not in your bags"] = "Nicht dabei"
     L["All buffs are active."] = "Alle Buffs sind aktiv."
     L["which buffs are missing"] = "welche Buffs fehlen"

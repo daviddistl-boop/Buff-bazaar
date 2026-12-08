@@ -1015,6 +1015,11 @@ do
     ITEMS[991004] = { name = "Spiced Wolf Ribs", classID = 0, subClassID = 5, minLevel = 1,
         tooltip = { "Use: Restores 552 health over 21 sec. If you spend at least 10 seconds eating you will become well fed and gain 8 Stamina and Spirit for 15 min." } }
     ITEMS[991005] = { name = "Scroll of Intellect IV", subClassID = 4, minLevel = 1, tooltip = { "Use: Increases Intellect by 16 for 30 min." } }
+    -- Zaubernamen wie im Spiel (Klassen-Buffs werden am Namen erkannt, alle Raenge)
+    GetSpellInfo = function(id)
+        local names = { [1243] = "Power Word: Fortitude" }
+        return names[id]
+    end
     ns.S.bar.rows = { elixir = true, scroll = true, food = true, weapon = true }
     ns.S.bar.rebuff = 2
     ns.S.showAll = true
@@ -1105,9 +1110,48 @@ do
         return false
     end)(), true)
     -- Klassen-Buff Ausdauer +54 (z. B. Seelenstaerke): Rolle bringt nichts, Elixier wirkt zusaetzlich
-    p = Plan({ { name = "Power Word: Fortitude", text = "Increases Stamina by 54.", left = 1500 } })
+    p = Plan({ { name = "Power Word: Fortitude", text = "Increases Stamina by 54.", left = 1500, spellId = 1245 } })
     eq("bar: class buff hides weaker scroll", Ids(p.scroll), "991005")
     eq("bar: elixir stacks with class buff", Ids(p.elixir), "991003")
+    -- Buff von einem Gegenstand (selbst gegeben, kein eigener Zauber, z. B. Agammagans Kraft): ersetzt das Elixier
+    IsPlayerSpell = function() return false end
+    p = Plan({ { name = "Agamaggan's Might", text = "Increases Stamina by 8.", left = 900, source = "player", spellId = 16612 } })
+    eq("bar: item buff hides weaker elixir", Ids(p.elixir), "")
+    -- derselbe Buff von einem Mitspieler: Klassen-Buff, Elixier stapelt
+    p = Plan({ { name = "Agamaggan's Might", text = "Increases Stamina by 8.", left = 900, source = "party1", spellId = 16612 } })
+    eq("bar: buff from others stacks with elixir", Ids(p.elixir), "991003")
+    -- eigener Klassen-Zauber (Segen o. Ae.): stapelt ebenfalls
+    IsPlayerSpell = function() return true end
+    p = Plan({ { name = "Blessing", text = "Increases Stamina by 8.", left = 900, source = "player", spellId = 19740 } })
+    eq("bar: own class spell stacks with elixir", Ids(p.elixir), "991003")
+    IsPlayerSpell = nil
+    -- ohne Wirker (das Spiel nennt keinen): unbekannter Buff -> Gegenstand; bekannter Klassen-Buff -> stapelt
+    p = Plan({ { name = "Agammagans Kraft", text = "Increases Stamina by 8.", left = 900, spellId = 16612 } })
+    eq("bar: buff without caster hides elixir", Ids(p.elixir), "")
+    p = Plan({ { name = "Power Word: Fortitude", text = "Increases Stamina by 8.", left = 900, spellId = 1245 } })
+    eq("bar: known class buff without caster stacks", Ids(p.elixir), "991003")
+    -- Text ueber den unsichtbaren Tooltip, wenn C_TooltipInfo.GetUnitBuff fehlt
+    do
+        local savedGet = C_TooltipInfo.GetUnitBuff
+        C_TooltipInfo.GetUnitBuff = nil
+        local lines = { "Agamaggan's Might", "Increases Strength by 10." }
+        local savedCreate = CreateFrame
+        CreateFrame = function(kind, name, ...)
+            if kind == "GameTooltip" then
+                local t = savedCreate("Frame", name, ...)
+                t.SetUnitBuff = function() end
+                t.NumLines = function() return #lines end
+                for i, l in ipairs(lines) do _G[name .. "TextLeft" .. i] = { GetText = function() return l end } end
+                return t
+            end
+            return savedCreate(kind, name, ...)
+        end
+        eq("aura text via hidden tooltip", ns.AuraText(1), "Increases Strength by 10.")
+        CreateFrame = savedCreate
+        C_TooltipInfo.GetUnitBuff = savedGet
+    end
+    local okDbg, errDbg = pcall(ns.DebugAuras)
+    eq("debug auras runs " .. tostring(errDbg), okDbg, true)
     -- schwaecherer Buff aktiv: staerkere Rolle bleibt
     p = Plan({ { name = "Stamina", text = "Increases Stamina by 4.", left = 1500 } })
     eq("bar: stronger scroll stays", Ids(p.scroll), "991005,991001")

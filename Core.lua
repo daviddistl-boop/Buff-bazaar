@@ -640,6 +640,8 @@ SlashCmdList.BUFFBAZAAR = function(msg)
         if ns.UpdateBuffBar then ns.UpdateBuffBar() end
     elseif cmd == "config" or cmd == "settings" or cmd == "options" or cmd == "einstellungen" then
         ns.OpenSettings()
+    elseif cmd == "auras" then
+        if ns.DebugAuras then ns.DebugAuras() end
     elseif cmd == "buffs" or cmd == "fehlt" then
         if ns.CheckMissingBuffs then ns.CheckMissingBuffs(true) end
     elseif cmd == "minimap" then

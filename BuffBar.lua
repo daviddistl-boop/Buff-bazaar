@@ -28,36 +28,66 @@ end
 
 local function Now() return (GetTime and GetTime()) or 0 end
 
-local function AuraText(index)
-    if not (C_TooltipInfo and C_TooltipInfo.GetUnitBuff) then return nil end
-    local ok, data = pcall(C_TooltipInfo.GetUnitBuff, "player", index, "HELPFUL")
-    if not ok or not data or not data.lines then return nil end
-    local parts = {}
-    for i = 2, #data.lines do
-        local t = data.lines[i].leftText
-        if t and t ~= "" then parts[#parts + 1] = ns.PlainText and ns.PlainText(t) or t end
+-- Text einer Aura ("Erhöht Stärke um 10."): erst ueber C_TooltipInfo, sonst ueber einen unsichtbaren Tooltip
+-- (aeltere Clients kennen C_TooltipInfo.GetUnitBuff nicht)
+local scanTip
+local function ScanTipText(index)
+    if not (CreateFrame and UIParent) then return nil end
+    if not scanTip then
+        local ok, tip = pcall(CreateFrame, "GameTooltip", "BuffBazaarScanTip", nil, "GameTooltipTemplate")
+        if not ok or not tip then return nil end
+        scanTip = tip
     end
+    if not scanTip.SetUnitBuff then return nil end
+    scanTip:SetOwner(UIParent, "ANCHOR_NONE")
+    scanTip:ClearLines()
+    local ok = pcall(scanTip.SetUnitBuff, scanTip, "player", index)
+    if not ok then return nil end
+    local parts = {}
+    for i = 2, (scanTip.NumLines and scanTip:NumLines() or 0) do
+        local fs = _G["BuffBazaarScanTipTextLeft" .. i]
+        local t = fs and fs.GetText and fs:GetText()
+        if type(t) == "string" and t ~= "" then parts[#parts + 1] = ns.PlainText and ns.PlainText(t) or t end
+    end
+    scanTip:Hide()
+    if #parts == 0 then return nil end
     return table.concat(parts, " ")
 end
+
+local function AuraText(index)
+    if C_TooltipInfo and C_TooltipInfo.GetUnitBuff then
+        local ok, data = pcall(C_TooltipInfo.GetUnitBuff, "player", index, "HELPFUL")
+        if ok and data and data.lines then
+            local parts = {}
+            for i = 2, #data.lines do
+                local t = data.lines[i].leftText
+                if t and t ~= "" then parts[#parts + 1] = ns.PlainText and ns.PlainText(t) or t end
+            end
+            if #parts > 0 then return table.concat(parts, " ") end
+        end
+    end
+    return ScanTipText(index)
+end
+ns.AuraText = AuraText
 
 -- alle hilfreichen Auren des Spielers: { name, spellId, left (Sekunden oder nil = unbegrenzt), text }
 function ns.PlayerAuras()
     local out = {}
     for i = 1, 40 do
-        local name, spellId, expires
+        local name, spellId, expires, source
         if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
             local a = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
             if not a then break end
-            name, spellId, expires = a.name, a.spellId, a.expirationTime
+            name, spellId, expires, source = a.name, a.spellId, a.expirationTime, a.sourceUnit
         elseif UnitBuff then
-            local n, _, _, _, _, exp, _, _, _, sid = UnitBuff("player", i)
+            local n, _, _, _, _, exp, src, _, _, sid = UnitBuff("player", i)
             if not n then break end
-            name, spellId, expires = n, sid, exp
+            name, spellId, expires, source = n, sid, exp, src
         else
             break
         end
         out[#out + 1] = {
-            index = i, name = name, spellId = spellId,
+            index = i, name = name, spellId = spellId, source = source,
             left = (expires and expires > 0) and (expires - Now()) or nil,
         }
     end
@@ -73,7 +103,69 @@ end
 
 -- Auren auswerten: welche Wirkung (kind), wie stark, woher (scroll/elixir/flask/other), wie lange noch.
 -- 1. Aura gehoert zu einem bekannten Gegenstand (gleicher Zauber) -> dessen Wirkung
--- 2. sonst: Beschreibung der Aura lesen ("Ausdauer um 54 erhöht.") -> Quelle "other" (z. B. Klassen-Buff)
+-- 2. sonst: Beschreibung der Aura lesen ("Ausdauer um 54 erhöht.") -> Quelle
+--    "item":  selbst gegeben, aber kein Zauber deiner Klasse -> von einem Gegenstand (z. B. Agammagans Kraft);
+--             ersetzt Elixiere und Rollen derselben Wirkung
+--    "other": Klassen-Buff (von anderen oder dein eigener Zauber) – stapelt mit Elixieren
+local function IsOwnSpell(spellId)
+    if not spellId then return false end
+    local f = IsPlayerSpell or IsSpellKnown
+    if not f then return false end
+    local ok, known = pcall(f, spellId)
+    return ok and known or false
+end
+
+-- Klassen- und Welt-Buffs, die sich mit Elixieren stapeln (je Zauber eine ID; der Name aus dem Spiel deckt alle
+-- Raenge und die Sprache ab). Alles andere mit einem Wert gilt als Buff von einem Gegenstand.
+local STACKING_IDS = {
+    1243, 21562,            -- Machtwort: Seelenstaerke, Gebet der Seelenstaerke
+    1459, 23028,            -- Arkane Intelligenz, Arkane Brillanz
+    1126, 21849,            -- Mal der Wildnis, Gabe der Wildnis
+    14752, 27681,           -- Goettlicher Willen, Gebet der Willenskraft
+    20217, 25898,           -- Segen der Koenige, Grosser Segen der Koenige
+    19740, 25782,           -- Segen der Macht, Grosser Segen der Macht
+    19742, 25894,           -- Segen der Weisheit, Grosser Segen der Weisheit
+    6673, 19506,            -- Schlachtruf, Aura des Volltreffers
+    588, 687, 706,          -- Inneres Feuer, Daemonenhaut, Daemonenruestung
+    168, 7302, 6117,        -- Frostruestung, Eisruestung, Magische Ruestung
+    465, 5677, 8076, 8836,  -- Aura der Hingabe, Manaquelle, Staerke der Erde, Anmut der Luft
+    16609, 22888, 15366, 24425,           -- Segen des Kriegshaeuptlings, Ruf des Drachentoeters, Liedblume, Zandalar
+    22817, 22818, 22820,                  -- Duesterbruch: Fengus, Mol'dar, Slip'kik
+    23735, 23736, 23737, 23738, 23766, 23767, 23768, 23769, -- Sayges Weissagungen (Dunkelmond)
+}
+local stackingIDs, stackingNames
+local function SpellName(id)
+    if C_Spell and C_Spell.GetSpellName then
+        local ok, n = pcall(C_Spell.GetSpellName, id)
+        if ok and n then return n end
+    end
+    if GetSpellInfo then
+        local ok, n = pcall(GetSpellInfo, id)
+        if ok and n then return n end
+    end
+end
+local function IsStackingBuff(a)
+    if not stackingIDs then
+        stackingIDs, stackingNames = {}, {}
+        for _, id in ipairs(STACKING_IDS) do
+            stackingIDs[id] = true
+            local n = SpellName(id)
+            if n then stackingNames[n] = true end
+        end
+    end
+    return (a.spellId and stackingIDs[a.spellId]) or (a.name and stackingNames[a.name]) or false
+end
+ns.IsStackingBuff = IsStackingBuff
+
+local function AuraSource(a)
+    if IsStackingBuff(a) then return "other" end
+    -- von einem anderen Spieler gewirkt: Klassen-Buff
+    if a.source and a.source ~= "player" then return "other" end
+    -- dein eigener Zauber (Segen, Ruestung ...)
+    if a.spellId and IsOwnSpell(a.spellId) then return "other" end
+    -- sonst (selbst gegeben oder ohne Wirker, z. B. Agammagans Kraft): von einem Gegenstand
+    return "item"
+end
 function ns.ActiveBuffs(auras, items)
     local bySpell, byName = {}, {}
     for _, id in ipairs(items or {}) do
@@ -97,7 +189,7 @@ function ns.ActiveBuffs(auras, items)
         else
             local text = a.text or AuraText(a.index)
             if text then kind, amount = ns.ParseEffect(text) end
-            src = "other"
+            src = AuraSource(a)
         end
         if kind and kind ~= "other" and amount and amount > 0 then
             active[#active + 1] = { kind = kind, amount = amount, src = src, left = a.left, name = a.name }
@@ -106,11 +198,29 @@ function ns.ActiveBuffs(auras, items)
     return active
 end
 
+-- /bazaar auras: was die Buff-Leiste an deinen Buffs erkennt (zur Fehlersuche)
+function ns.DebugAuras()
+    local auras = ns.PlayerAuras()
+    local items = {}
+    if ns.BagItems then ns.BagItems(function(id) items[#items + 1] = id end) end
+    for _, a in ipairs(auras) do a.text = AuraText(a.index) end
+    local active = ns.ActiveBuffs(auras, items)
+    ns.Print(L["Your buffs as the buff bar sees them:"])
+    for _, a in ipairs(auras) do
+        local hit
+        for _, b in ipairs(active) do if b.name == a.name then hit = b end end
+        ns.Print(string.format("  %s (%s, %s): %s", tostring(a.name), tostring(a.spellId), tostring(a.source),
+            hit and (hit.kind .. " +" .. hit.amount .. " [" .. hit.src .. "]") or ("|cff999999" .. tostring(a.text or L["no text"]) .. "|r")))
+    end
+end
+
 -- Wirkt eine aktive Aura dieser Quelle zusammen mit einem Gegenstand dieser Art – oder ersetzt sie ihn?
 -- Rollen ersetzen Rollen und Klassen-Buffs (Seelenstärke, Arkane Intelligenz …), Elixiere ersetzen Elixiere,
--- Fläschchen Fläschchen. Unterschiedliche Quellen addieren sich.
+-- Fläschchen Fläschchen. Buffs von anderen Gegenstaenden (Agammagans Kraft, Juju …) ersetzen Elixiere und Rollen.
+-- Sonst addieren sich unterschiedliche Quellen.
 local function Blocks(src, itype)
     if src == itype then return true end
+    if src == "item" then return itype == "elixir" or itype == "flask" or itype == "scroll" end
     return src == "other" and itype == "scroll"
 end
 
