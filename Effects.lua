@@ -41,7 +41,10 @@ end
 ---------------------------------------------------------------------------
 local CONSUMABLE = 0
 local TYPE_BY_SUB = { [1] = "potion", [2] = "elixir", [3] = "flask", [4] = "scroll" }
-local NO_TYPE_SUB = { [5] = true, [7] = true } -- Essen & Trinken, Verbaende
+local FOOD_SUB = 5                          -- Essen & Trinken: nur Buff-Essen ("satt") zaehlt
+local NO_TYPE_SUB = { [7] = true }          -- Verbaende
+-- Woran Buff-Essen zu erkennen ist (Tooltip und Name des Buffs)
+ns.WELL_FED = { "well fed", "satt", "gesättigt", "wohlgenährt" }
 local NAME_WORDS = {
     { "scroll", "scroll" }, { "rolle", "scroll" },
     { "flask", "flask" }, { "fläschchen", "flask" },
@@ -66,7 +69,7 @@ local function IsEnhanceName(low)
     end
 end
 
--- "potion", "elixir", "flask", "scroll", "enhance" (Verstaerkung, Art folgt aus dem Text) oder nil
+-- "potion", "elixir", "flask", "scroll", "food", "enhance" (Verstaerkung, Art folgt aus dem Text) oder nil
 function ns.ItemType(d)
     if not d then return nil end
     local low = (d.name or ""):lower()
@@ -74,6 +77,7 @@ function ns.ItemType(d)
         return "enhance"
     end
     if ENHANCE_CLASS[d.classID] or (d.classID == CONSUMABLE and d.subClassID == ENHANCE_SUB) then return "enhance" end
+    if d.classID == CONSUMABLE and d.subClassID == FOOD_SUB then return "food" end
     if d.classID ~= CONSUMABLE or NO_TYPE_SUB[d.subClassID] then return nil end
     -- Name zuerst: "Rolle der Beweglichkeit" steht je nach Client unter "Verbrauchbar" oder "Rolle"
     for _, w in ipairs(NAME_WORDS) do
@@ -430,6 +434,19 @@ function ns.Analyze(itemID)
     local text = UseText(lines)
     if not text then return nil, "nouse" end
     local kind, amount, show
+    if itype == "food" then
+        -- nur der Teil ab "satt"/"well fed" zaehlt (davor steht die Heilung beim Essen); ohne: kein Buff-Essen
+        local low, pos = text:lower(), nil
+        for _, w in ipairs(ns.WELL_FED) do
+            local p = low:find(w, 1, true)
+            if p and (not pos or p < pos) then pos = p end
+        end
+        if not pos then return nil, "notype" end
+        local part = text:sub(pos)
+        kind, amount, show = ns.ParseEffect(part)
+        return { type = "food", kind = "food/" .. (kind or "other"), amount = amount or 0, show = show or "", text = text,
+            duration = ns.ParseDuration(part) }, "ok"
+    end
     if itype == "enhance" then
         itype = ns.EnhanceType(d.name, text)
         if not itype then return nil, "notype" end

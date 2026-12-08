@@ -937,6 +937,17 @@ do
     eq("bar: elixir row", Ids(p.elixir), "991003")
     eq("bar: food row", Ids(p.food), "991004")
     eq("bar: food kind from well fed part", p.food[1] and p.food[1].eff.kind, "food/stat:sta")
+    -- Buff-Essen auch in der Liste: eigene Art, Gruppe "Buff food: Stamina"; normales Essen nicht
+    eq("food type", ns.Effect(991004) and ns.Effect(991004).type, "food")
+    eq("food duration", ns.Effect(991004) and ns.Effect(991004).duration, 900)
+    eq("food group label", ns.GroupLabel("food/stat:sta"), "Buff food: Stamina")
+    ITEMS[991007] = { name = "Tough Jerky", classID = 0, subClassID = 5, minLevel = 1,
+        tooltip = { "Use: Restores 61 health over 18 sec. Must remain seated while eating." } }
+    eq("plain food is no buff food", ns.Effect(991007), nil)
+    eq("food kind in group order", (function()
+        for _, k in ipairs(ns.OrderedKinds()) do if k == "food/stat:sta" then return true end end
+        return false
+    end)(), true)
     -- Klassen-Buff Ausdauer +54 (z. B. Seelenstaerke): Rolle bringt nichts, Elixier wirkt zusaetzlich
     p = Plan({ { name = "Power Word: Fortitude", text = "Increases Stamina by 54.", left = 1500 } })
     eq("bar: class buff hides weaker scroll", Ids(p.scroll), "991005")

@@ -1,6 +1,6 @@
 # Buff Bazaar – Your consumables & enhancements shop
 
-*Text für die CurseForge-Projektseite (Beschreibung, Editor auf Markdown stellen). Englisch zuerst, darunter Deutsch. Stand: 0.10.0.*
+*Text für die CurseForge-Projektseite (Beschreibung, Editor auf Markdown stellen). Englisch zuerst, darunter Deutsch. Stand: 0.11.0.*
 
 ---
 
@@ -10,6 +10,7 @@ Buff Bazaar looks at everything the auction house offers to make your character 
 
 ### What it shows
 - **Potions, elixirs, flasks and scrolls**, grouped by effect: healing, mana, Strength, Agility, Stamina, Intellect, Spirit, attack power, spell damage, healing power, armor, fire/frost/… protection, resistances and more.
+- **Buff food** ("Well Fed") in its own groups by effect – e.g. *Buff food: Stamina*.
 - **Weapon, shield and armor enhancements**: sharpening stones and weightstones, wizard and mana oils, armor kits and shield spikes – in their own groups, because they work together with your elixirs.
 - **Only what helps you** – your class, your level. A warrior sees no mana potions, a mage no sharpening stones. *Show all* turns that off.
 - **Strongest only** – per group only the strongest items you can use, no level 5 scrolls at level 30. A weaker item that lasts longer stays.
@@ -60,6 +61,7 @@ Buff Bazaar schaut sich alles im Auktionshaus an, was deinen Charakter eine Zeit
 
 ### Was es zeigt
 - **Tränke, Elixiere, Fläschchen und Rollen**, nach Wirkung sortiert: Heilung, Mana, Stärke, Beweglichkeit, Ausdauer, Intelligenz, Willenskraft, Angriffskraft, Zauberschaden, Heilung, Rüstung, Feuer-/Frost-/…schutz, Widerstände und mehr.
+- **Buff-Essen** („Satt“) in eigenen Gruppen nach Wirkung – z. B. *Buff-Essen: Ausdauer*.
 - **Waffen-, Schild- und Rüstungsverstärkungen**: Wetz- und Gewichtssteine, Zauber- und Manaöle, Rüstungssets und Schildstacheln – in eigenen Gruppen, weil sie zusätzlich zu Elixieren wirken.
 - **Nur, was dir hilft** – deine Klasse, dein Level. Ein Krieger sieht keine Manatränke, ein Magier keine Wetzsteine. *Alle zeigen* schaltet das ab.
 - **Nur die stärksten** – je Gruppe nur die stärksten Gegenstände, die du benutzen kannst, keine Level-5-Rollen auf Level 30. Ein schwächerer, der länger hält, bleibt.

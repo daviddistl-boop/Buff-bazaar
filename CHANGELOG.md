@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.0
+- New: **buff food** in the list – food that makes you "Well Fed", grouped by its effect ("Buff food: Stamina",
+  "Buff food: Agility", …) with ★ best and € best value, prices from the scan, Auctionator or TSM, stock and targets.
+  Plain food and drinks stay out. Turn it off under item types ("Buff food").
+- The auction house scan now also reads food prices.
+
 ## 0.10.0
 - Target amounts: every group now aims for **one full stack** by default (e.g. 20) – no need to set targets first.
   Your own targets still win; 0 = no target, an empty box goes back to the stack. Shown grey under "Stock" while it's

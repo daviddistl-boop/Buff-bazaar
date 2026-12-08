@@ -28,6 +28,8 @@ ns.KNOWN_ITEMS = {
     5997, 3389, 8951, 13445, 6373, 21546, 9264, 17708, 9155, 13454, 13453, 20007,
     -- Flaeschchen
     13510, 13511, 13512, 13513,
+    -- Buff-Essen (weiteres kommt aus Taschen und AH-Scan)
+    12218, 18045, 13927, 21023, 13928, 20452, 18254, 13931,
     -- Nuetzliches: Schnelligkeit, Freie Aktion, Eingeschraenkte Unverwundbarkeit
     2459, 5634, 3387,
     -- Waffen: Wetzsteine, Gewichtssteine, Zauber- und Manaoele
@@ -64,7 +66,7 @@ local COMMON = {
     "resist:all", "resist:fire", "resist:frost", "resist:nature", "resist:shadow", "resist:arcane",
 }
 -- Verstaerkungen: eigene Gruppen "Art/Wirkung", z. B. "weapon/sp" (Zauberoel) oder "armorkit/armor"
-ns.ENHANCE_TYPES = { "weapon", "shield", "armorkit" }
+ns.ENHANCE_TYPES = { "weapon", "shield", "armorkit", "food" } -- "food": Buff-Essen, z. B. "food/stat:sta"
 ns.ENHANCE_FIRST = { "wdamage", "crit", "spike" } -- Wirkungen, die es nur bei Verstaerkungen gibt
 
 -- alle Gruppen in Anzeigereihenfolge (Traenke & Co., dann Waffe, Schild, Ruestungssets)

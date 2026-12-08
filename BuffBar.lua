@@ -19,7 +19,7 @@ local function B() return ns.S and ns.S.bar end
 ---------------------------------------------------------------------------
 -- Was ist gerade aktiv?
 ---------------------------------------------------------------------------
-local WELL_FED = { "well fed", "satt", "gesättigt", "wohlgenährt" }
+local WELL_FED = ns.WELL_FED -- aus Effects.lua
 
 local function HasWord(low, words)
     for _, w in ipairs(words) do if low:find(w, 1, true) then return true end end
@@ -140,23 +140,6 @@ end
 ---------------------------------------------------------------------------
 -- Plan: welche Knoepfe in welcher Zeile?
 ---------------------------------------------------------------------------
-local function FoodInfo(id)
-    local d = ns.ItemData(id)
-    if not d or d.classID ~= 0 or d.subClassID ~= 5 then return nil end
-    local lines = ns.TooltipLines(id)
-    local text = table.concat(lines, " ")
-    local low = text:lower()
-    local pos
-    for _, w in ipairs(WELL_FED) do
-        local p = low:find(w, 1, true)
-        if p and (not pos or p < pos) then pos = p end
-    end
-    if not pos then return nil end
-    -- nur der Teil nach "satt"/"well fed" zaehlt (davor steht die Heilung beim Essen)
-    local kind, amount, show = ns.ParseEffect(text:sub(pos))
-    return { type = "food", kind = "food/" .. (kind or "other"), amount = amount or 0, show = show or "", text = text }
-end
-
 local function RowOf(itype)
     if itype == "elixir" or itype == "flask" then return "elixir" end
     if itype == "scroll" then return "scroll" end
@@ -176,7 +159,7 @@ function ns.BarPlan(bag, active, weapon, opts)
     local relevant = ns.RelevantKinds and ns.RelevantKinds(class)
     local best = {}
     for id, count in pairs(bag) do
-        local eff = ns.Effect(id) or FoodInfo(id)
+        local eff = ns.Effect(id) -- Buff-Essen erkennt Effects.lua (Art "food", Wirkung "food/...")
         local d = ns.ItemData(id)
         local row = eff and RowOf(eff.type)
         if row and d and rows[row] ~= false and count > 0 and (d.minLevel or 0) <= level

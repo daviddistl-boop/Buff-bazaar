@@ -14,6 +14,7 @@ Languages: English and German (follows your game client).
 - Every potion, elixir, flask and scroll the auction house offers, **grouped by effect**:
   healing potions, mana potions, Strength, Agility, Stamina, Intellect, Spirit, attack power, spell damage (per school),
   healing, armor, maximum health/mana, fire/frost/… protection, resistances and "Other" (swiftness, free action …).
+- **Buff food** ("Well Fed") in its own groups by effect, e.g. *Buff food: Stamina*. Plain food and drinks are left out.
 - **Weapon, shield and armor enhancements** in their own groups: sharpening stones and weightstones (weapon damage,
   critical strike), wizard and mana oils, armor kits and shield spikes.
 - **What is already applied:** armor kits and enchants on chest, legs, hands and feet, an active stone or oil on your

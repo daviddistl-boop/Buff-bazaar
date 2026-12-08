@@ -36,7 +36,7 @@ local DEFAULTS = {
         rows = { elixir = true, scroll = true, food = true, weapon = true },
     },
     minimap = { hide = false, angle = 200 }, -- Knopf am Minimap-Rand (Winkel in Grad)
-    types = { potion = true, elixir = true, flask = true, scroll = true, weapon = true, shield = true, armorkit = true },
+    types = { potion = true, elixir = true, flask = true, scroll = true, food = true, weapon = true, shield = true, armorkit = true },
 }
 
 function ns.Print(msg)
@@ -232,7 +232,7 @@ local SCHOOL_NAME = {
     shadow = STRING_SCHOOL_SHADOW or "Shadow", arcane = STRING_SCHOOL_ARCANE or "Arcane", holy = STRING_SCHOOL_HOLY or "Holy",
 }
 
-local ENHANCE_LABEL = { weapon = L["Weapon"], shield = L["Shield"], armorkit = L["Armor kit"] }
+local ENHANCE_LABEL = { weapon = L["Weapon"], shield = L["Shield"], armorkit = L["Armor kit"], food = L["Buff food"] }
 
 function ns.GroupLabel(kind)
     local t, base = kind:match("^(%a+)/(.+)$")

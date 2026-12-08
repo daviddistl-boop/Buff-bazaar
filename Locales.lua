@@ -277,6 +277,7 @@ if LOCALE == "deDE" then
     L["After that, {n} are still missing."] = "Danach fehlen noch {n}."
     L["Ask before buying"] = "Vor dem Kauf nachfragen"
     L["Shows quantity, total price and what's still missing in your stock – then Buy or Cancel."] = "Zeigt Menge, Gesamtpreis und was im Vorrat noch fehlt – dann Kaufen oder Abbrechen."
+    L["Buff food"] = "Buff-Essen"
     L["Target: one full stack"] = "Ziel: ein voller Stapel"
     L["Groups without their own target amount aim for one full stack (e.g. 20). Set 0 for no target."] = "Gruppen ohne eigene Ziel-Menge peilen einen vollen Stapel an (z. B. 20). 0 = kein Ziel."
     L["on"] = "an"

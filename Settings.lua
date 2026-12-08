@@ -92,6 +92,7 @@ function ns.SettingsRows()
         typeToggle(L["Elixirs"], "elixir"),
         typeToggle(L["Flasks"], "flask"),
         typeToggle(L["Scrolls"], "scroll"),
+        typeToggle(L["Buff food"], "food"),
         typeToggle(L["Weapon enhancements"], "weapon"),
         typeToggle(L["Shield enhancements"], "shield"),
         typeToggle(L["Armor enhancements"], "armorkit"),

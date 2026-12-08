@@ -10,7 +10,7 @@ local L = ns.L
 
 local GetItemInfoInstant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
 local CONSUMABLE = 0
-local WANTED_SUB = { [0] = true, [1] = true, [2] = true, [3] = true, [4] = true, [8] = true }
+local WANTED_SUB = { [0] = true, [1] = true, [2] = true, [3] = true, [4] = true, [5] = true, [8] = true } -- 5: Essen (Buff-Essen)
 
 local function RealmKey()
     return (GetRealmName and GetRealmName() or "?") .. "-" .. (UnitFactionGroup and UnitFactionGroup("player") or "?")
