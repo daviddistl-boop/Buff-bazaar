@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.0
+- New: **suggestions in the character window**. Hover Strength, Agility, Stamina, Intellect or Spirit: the tooltip
+  shows the strongest (★) and best-value (€) item for it and matching buff food, with the new value – and, for the
+  first suggestion, the game's own lines scaled up (≈ critical strike, armor, dodge, mana …; an estimate).
+  Setting: "Suggestions in the character window".
+
 ## 0.13.0
 - New: **craft it yourself**. Open your profession window once (e.g. Alchemy, Cooking) – Buff Bazaar remembers the
   recipes your character knows and adds up the reagents (auction house or vendor, whichever is cheaper; vendor prices

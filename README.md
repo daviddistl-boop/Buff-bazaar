@@ -35,6 +35,7 @@ Languages: English and German (follows your game client).
 - **Preferred duration** (settings / *Stock*): when restocking, prefer items that last at least this long.
 - **Main effect** per character (settings): for armor kits, weapon oils/stones and food – where only one works at a
   time – only the matching effect gets a target and is restocked.
+- **Character window:** hover a primary stat to see what the suggested item would add (new value, ≈ crit, armor …).
 - **Craft it yourself:** open your profession window once – items that are cheaper to craft from reagents
   (auction house or vendor) get a hammer; the tooltip shows cost, difference and reagents.
 - **Cost per hour:** what an item costs for one hour of its effect – in the tooltip, and as sort mode *per hour*

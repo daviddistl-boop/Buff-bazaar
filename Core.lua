@@ -29,6 +29,7 @@ local DEFAULTS = {
     ahTab         = true,    -- eigener Reiter "Buff Bazaar" im Auktionshaus
     quickBuy      = false,   -- AH-Reiter: Klick auf Zeile prueft den Preis, zweiter Klick kauft
     confirmBuy    = true,    -- vor dem Kauf nachfragen (Menge, Gesamtpreis, was danach im Vorrat fehlt)
+    statTips      = true,    -- Charakterfenster: Vorschlaege im Tooltip von Staerke, Beweglichkeit ...
     showCraft     = true,    -- zeigen, wenn Selbst-Herstellen guenstiger ist (Rezepte aus dem Berufsfenster)
     ahOpenTab     = false,   -- beim Oeffnen des AH gleich diesen Reiter zeigen
     -- Buff-Leiste: Gegenstaende aus den Taschen zum Anklicken – nur, wenn sie staerker sind als ein aktiver Buff

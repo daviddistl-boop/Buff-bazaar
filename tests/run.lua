@@ -1177,6 +1177,15 @@ do
     ns.S.showAll, ns.S.priceSource = savedAll, savedPrice
 end
 
+-- Charakterfenster: Eigenschaft aus der Tooltip-Zeile, Werte hochrechnen
+eq("stat line", select(2, ns.StatFromLine("Agility 40 (37|cff20ff20+3|r)")), 40)
+eq("stat line kind", ns.StatFromLine("Agility 40 (37+3)"), "stat:agi")
+eq("no stat line", ns.StatFromLine("Armor 642"), nil)
+eq("scale percent", ns.ScaleLine("Increases critical strike chance by 3.7%.", 1.2), "Increases critical strike chance by 4.4%.")
+eq("scale integer", ns.ScaleLine("Increases armor by 80.", 1.2), "Increases armor by 96.")
+eq("scale german comma", ns.ScaleLine("um 3,7%", 2), "um 7,4%")
+eq("scale no number", ns.ScaleLine("Nothing here", 2), nil)
+
 print = realPrint
 if os.getenv("VERBOSE") then for _, l in ipairs(print_buffer) do print(l) end end
 print(("%d passed, %d failed"):format(passed, failures))

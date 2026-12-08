@@ -287,6 +287,11 @@ if LOCALE == "deDE" then
     L["Everything (no main effect)"] = "Alles (kein Schwerpunkt)"
     L["Everything"] = "Alles"
     L["Any"] = "Egal"
+    -- Charakterfenster
+    L["→ {n}"] = "→ {n}"
+    L["If the buff is not active yet. Values are estimated."] = "Wenn der Buff noch nicht aktiv ist. Die Werte sind geschätzt."
+    L["Suggestions in the character window"] = "Vorschläge im Charakterfenster"
+    L["Hover Strength, Agility, Stamina, Intellect or Spirit: what the suggested item would add."] = "Über Stärke, Beweglichkeit, Ausdauer, Intelligenz oder Willenskraft fahren: was der Vorschlag bringen würde."
     -- Selbst herstellen
     L["Craft yourself"] = "Selbst herstellen"
     L["{n} cheaper"] = "{n} günstiger"
