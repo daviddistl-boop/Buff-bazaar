@@ -1205,6 +1205,29 @@ eq("scale percent", ns.ScaleLine("Increases critical strike chance by 3.7%.", 1.
 eq("scale integer", ns.ScaleLine("Increases armor by 80.", 1.2), "Increases armor by 96.")
 eq("scale german comma", ns.ScaleLine("um 3,7%", 2), "um 7,4%")
 eq("scale no number", ns.ScaleLine("Nothing here", 2), nil)
+-- Verbesserung fuer Liste und Vorrat: Intelligenz 39 -> 47, +120 Mana; Ausdauer +10 Leben je Punkt
+do
+    local savedStat, savedPower = UnitStat, UnitPowerType
+    UnitStat = function(_, i) return 30, (i == 4 and 39 or 50) end
+    UnitPowerType = function() return 0 end
+    local l = ns.StatGainLines("stat:int", 8)
+    eq("gain: int value", l and l[1], "Intellect 39 → 47 (+21 %)")
+    eq("gain: int mana", l and l[2], "≈ +120 mana")
+    l = ns.StatGainLines("food/stat:sta", 5)
+    eq("gain: food stamina health", l and l[2], "≈ +50 health")
+    eq("gain: warrior str 2 AP", ns.StatGainLines("stat:str", 4)[2], "≈ +8 attack power")
+    eq("gain: not a stat", ns.StatGainLines("sp", 10), nil)
+    -- mit Gesamtwerten: Beweglichkeit 40 -> 55 (+38 %), Ruestung 642 -> 672 (+5 %)
+    UnitStat = function(_, i) return 37, (i == 2 and 40 or 50) end
+    UnitArmor = function() return 642, 642 end
+    l = ns.StatGainLines("stat:agi", 15)
+    eq("gain: agi percent", l and l[1], "Agility 40 → 55 (+38 %)")
+    eq("gain: armor total", l and l[2], "≈ Armor 642 → 672 (+5 %)")
+    UnitHealthMax = function() return 1791 end
+    eq("gain: health total", ns.StatGainLines("stat:sta", 5)[2], "≈ Health 1791 → 1841 (+3 %)")
+    UnitArmor, UnitHealthMax = nil, nil
+    UnitStat, UnitPowerType = savedStat, savedPower
+end
 
 -- Buff fehlt: kein Elixier, nicht satt, keine Waffe; Rolle nur, wenn eine bessere in der Tasche ist
 do
@@ -1222,6 +1245,17 @@ do
     -- alles aktiv
     miss = ns.MissingBuffs({ elixir = {}, scroll = {}, food = {}, weapon = {} }, { { src = "elixir" }, wellFed = 600 }, { active = true })
     eq("missing: nothing", #miss, 0)
+end
+
+-- einmal gesehen, bleibt in der Liste: auch wenn ein neuer Scan es nicht findet
+do
+    local db = ns.ScanDB()
+    db.seen = db.seen or {}
+    db.seen[993001] = true
+    local found = false
+    for _, id in ipairs(ns.ScannedItems()) do if id == 993001 then found = true end end
+    eq("seen item stays a candidate", found, true)
+    db.seen[993001] = nil
 end
 
 print = realPrint

@@ -181,6 +181,10 @@ local function RowTooltip(row)
         GameTooltip:AddLine(L["No price yet – scan the auction house."], .6, .6, .6)
     end
     ns.AddCraftLines(GameTooltip, e)
+    if ns.AddStatGain and e.usable and not e.noUse then
+        GameTooltip:AddLine(" ")
+        ns.AddStatGain(GameTooltip, e.kind, e)
+    end
     if e.isBest then GameTooltip:AddLine(L["Best effect you can use right now."], 1, .82, 0) end
     if e.isValue then GameTooltip:AddLine(L["Best value: lowest price per point among the strong ones."], .3, 1, .4, true) end
     if not e.usable then GameTooltip:AddLine(ns.Subst(L["Usable from level {n}."], { n = e.minLevel }), 1, .3, .3) end
@@ -338,6 +342,8 @@ function ns.GroupTooltip(row)
     if g.best then GameTooltip:AddDoubleLine(L["best"], g.best.name, 1, .82, 0, 1, 1, 1) end
     if g.value then GameTooltip:AddDoubleLine(L["best value"], g.value.name, .3, 1, .4, 1, 1, 1) end
     for _, line in ipairs(g.note or {}) do GameTooltip:AddLine(line, 1, 1, 1, true) end
+    -- was der Vorschlag deinem Charakter bringt (Staerke, Beweglichkeit ...)
+    if ns.AddStatGain then ns.AddStatGain(GameTooltip, g.kind, g.value or g.best) end
     if g.target then
         GameTooltip:AddLine(ns.Subst(L["Target: {t} – you have {n}."], { t = g.target, n = g.owned }), .6, .8, 1)
     end

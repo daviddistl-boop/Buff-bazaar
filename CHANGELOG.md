@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.15.1
+- New: what a suggestion does for your character, right in Buff Bazaar – in the tooltip of a group, of an item and
+  of a row on the "Stock" page, with your totals before and after and the increase in percent: e.g.
+  "Agility 40 → 55 (+38 %)", "≈ Armor 642 → 672 (+5 %)" (Stamina: health, Intellect: mana, Strength: attack power).
+- Fix: armor kits, buff food and other items could disappear from the list after a new scan (e.g. the spell damage
+  armor kit) although they are on sale. Buff Bazaar now remembers every item a scan has found – when a later scan
+  misses it, it stays in the list with its Auctionator/TSM price. The long trade goods search (for crafting) now
+  runs last, after the important searches.
+- Fix: the buff bar now only offers elixirs and scrolls that help your class (like the list; "Show all" turns it off).
+  The class was not read correctly before. The same fix applies to the class check of items ("Classes: Mage").
+
 ## 0.15.0
 - New: **missing buff warning**. Entering a dungeon or raid and at a ready check, Buff Bazaar checks elixir/flask,
   buff food, weapon oil/stone and scrolls (only when a better one is in your bags). Missing ones you carry show as a

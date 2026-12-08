@@ -131,3 +131,92 @@ end
 if GameTooltip and GameTooltip.HookScript then
     GameTooltip:HookScript("OnShow", OnShow)
 end
+
+---------------------------------------------------------------------------
+-- Verbesserung durch einen Gegenstand (fuer Liste und Vorrat): "Intelligenz 39 → 47", "≈ +120 Mana"
+-- Feste Classic-Werte: Ausdauer 10 Leben, Intelligenz 15 Mana, Beweglichkeit 2 Ruestung,
+-- Staerke 2 Angriffskraft (Krieger, Paladin, Schamane, Druide), sonst 1
+---------------------------------------------------------------------------
+local STAT_INDEX = { ["stat:str"] = 1, ["stat:agi"] = 2, ["stat:sta"] = 3, ["stat:int"] = 4, ["stat:spi"] = 5 }
+local STR_AP2 = { WARRIOR = true, PALADIN = true, SHAMAN = true, DRUID = true }
+local AGI_AP = { ROGUE = true, HUNTER = true }
+
+-- "40 → 55 (+38 %)"
+local function Change(from, to)
+    local pct = from > 0 and math.floor((to - from) / from * 100 + 0.5) or nil
+    return from .. " → " .. to .. (pct and (" (+" .. pct .. " %)") or "")
+end
+ns.StatChange = Change
+
+-- aktuelle Gesamtwerte des Charakters (nil, wenn das Spiel sie nicht nennt)
+local function Health() return UnitHealthMax and tonumber(UnitHealthMax("player")) end
+local function Mana()
+    if UnitPowerType and UnitPowerType("player") ~= 0 then return nil end
+    return UnitPowerMax and tonumber(UnitPowerMax("player", 0)) or nil
+end
+local function Armor()
+    if not UnitArmor then return nil end
+    local base, effective = UnitArmor("player")
+    return tonumber(effective or base)
+end
+local function AttackPower()
+    if not UnitAttackPower then return nil end
+    local base, pos, neg = UnitAttackPower("player")
+    if not base then return nil end
+    return (base or 0) + (pos or 0) + (neg or 0)
+end
+
+function ns.StatGainLines(kind, amount)
+    if not kind or not amount or amount <= 0 then return nil end
+    local base = kind:match("^%a+/(.+)$") or kind
+    local idx = STAT_INDEX[base]
+    if not idx then return nil end
+    local cur = 0
+    if UnitStat then
+        local _, total = UnitStat("player", idx)
+        cur = tonumber(total) or 0
+    end
+    local class
+    if UnitClass then class = select(2, UnitClass("player")) end
+    local lines = { ns.GroupLabel(base) .. " " .. Change(cur, cur + amount) }
+    -- Gesamtwert vorher -> nachher, sonst nur der Zuwachs
+    local function total(label, now, plus, plusText)
+        if now and now > 0 then
+            lines[#lines + 1] = "≈ " .. label .. " " .. Change(now, now + plus)
+        else
+            lines[#lines + 1] = "≈ " .. plusText
+        end
+    end
+    if base == "stat:sta" then
+        total(L["Health"], Health(), amount * 10, ns.Subst(L["+{n} health"], { n = amount * 10 }))
+    elseif base == "stat:int" then
+        local mana = Mana()
+        if mana or (UnitPowerType == nil or UnitPowerType("player") == 0) then
+            total(L["Mana"], mana, amount * 15, ns.Subst(L["+{n} mana"], { n = amount * 15 }))
+        end
+        lines[#lines + 1] = "≈ " .. L["more spell critical strike"]
+    elseif base == "stat:str" then
+        local ap = amount * (STR_AP2[class] and 2 or 1)
+        total(L["Attack power"], AttackPower(), ap, ns.Subst(L["+{n} attack power"], { n = ap }))
+    elseif base == "stat:agi" then
+        total(L["Armor"], Armor(), amount * 2, ns.Subst(L["+{n} armor"], { n = amount * 2 }))
+        if AGI_AP[class] then
+            total(L["Attack power"], AttackPower(), amount, ns.Subst(L["+{n} attack power"], { n = amount }))
+        end
+        lines[#lines + 1] = "≈ " .. L["more critical strike and dodge"]
+    elseif base == "stat:spi" then
+        lines[#lines + 1] = "≈ " .. L["faster health and mana regeneration"]
+    end
+    return lines
+end
+
+-- in einen Tooltip: "Mit <Gegenstand>:" und die Zeilen von oben
+function ns.AddStatGain(tt, kind, e)
+    if not e then return end
+    local lines = ns.StatGainLines(kind, e.amount)
+    if not lines then return end
+    tt:AddLine(ns.Subst(L["With {item}:"], { item = e.name }), .4, .8, 1)
+    for i, l in ipairs(lines) do
+        if i == 1 then tt:AddLine("  " .. l, 1, 1, 1) else tt:AddLine("  " .. l, .7, .7, .7) end
+    end
+end

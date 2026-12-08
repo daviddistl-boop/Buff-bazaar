@@ -90,9 +90,13 @@ function ns.GetPrice(itemID)
 end
 
 -- Alle Gegenstaende aus dem letzten Scan, die Traenke, Elixiere, Flaeschchen oder Rollen sein koennen
+-- alles, was ein Scan je gefunden hat (Preise vergehen, die Gegenstaende bleiben in der Liste – den Preis
+-- liefert dann Auctionator/TSM oder der naechste Scan)
 function ns.ScannedItems()
-    local out = {}
-    for id in pairs(ScanDB().items) do out[#out + 1] = id end
+    local db, out, seen = ScanDB(), {}, {}
+    db.seen = type(db.seen) == "table" and db.seen or {}
+    for id in pairs(db.items) do if not seen[id] then seen[id] = true out[#out + 1] = id end end
+    for id in pairs(db.seen) do if not seen[id] then seen[id] = true out[#out + 1] = id end end
     return out
 end
 
@@ -145,19 +149,23 @@ local SEARCH_WORDS = {
 local function BuildQueries()
     local q = { { classID = (Enum and Enum.ItemClass and Enum.ItemClass.Consumable) or CONSUMABLE } }
     q[2] = { classID = (Enum and Enum.ItemClass and Enum.ItemClass.ItemEnhancement) or ENHANCE_CLASS }
-    -- Handwerkswaren (Kraeuter usw.), wenn du Rezepte kennst: Zutatenpreise fuer "Selbst herstellen"
+    local words = SEARCH_WORDS[GetLocale and GetLocale() or "enUS"] or SEARCH_WORDS.enUS
+    for _, w in ipairs(words) do q[#q + 1] = { text = w, loose = true } end
+    -- zuletzt (lang!): Handwerkswaren (Kraeuter usw.), wenn du Rezepte kennst – Zutatenpreise fuer "Selbst herstellen"
     if ns.S.showCraft ~= false and ns.HasRecipes and ns.HasRecipes() then
         q[#q + 1] = { classID = (Enum and Enum.ItemClass and Enum.ItemClass.Tradegoods) or 7 }
     end
-    local words = SEARCH_WORDS[GetLocale and GetLocale() or "enUS"] or SEARCH_WORDS.enUS
-    for _, w in ipairs(words) do q[#q + 1] = { text = w, loose = true } end
     return q
 end
 
 local function Store(results)
     local now = time()
+    local db = ScanDB()
+    db.seen = type(db.seen) == "table" and db.seen or {}
     for itemID, p in pairs(results) do
         scan.items[itemID] = { p = p, t = now }
+        -- gesehene Traenke, Sets usw. merken (Zutaten nicht – die braucht die Liste nicht)
+        if not (ns.IsReagent and ns.IsReagent(itemID)) then db.seen[itemID] = true end
     end
 end
 

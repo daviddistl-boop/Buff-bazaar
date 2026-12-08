@@ -155,7 +155,8 @@ function ns.BarPlan(bag, active, weapon, opts)
     local rows = bar.rows or {}
     local rebuff = (bar.rebuff or 2) * 60
     local level = opts.level or (UnitLevel and UnitLevel("player")) or 1
-    local _, class = UnitClass and UnitClass("player")
+    local class
+    if UnitClass then class = select(2, UnitClass("player")) end
     local relevant = ns.RelevantKinds and ns.RelevantKinds(class)
     local best = {}
     for id, count in pairs(bag) do

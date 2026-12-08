@@ -474,7 +474,8 @@ end
 -- Darf der eigene Charakter den Gegenstand benutzen (Klassen-Zeile im Tooltip)?
 function ns.ClassAllowed(info)
     if not info or not info.classes then return true end
-    local name, token = UnitClass and UnitClass("player")
+    local name, token
+    if UnitClass then name, token = UnitClass("player") end
     if not name then return true end
     if info.classes[name:lower()] then return true end
     -- weibliche Klassennamen im Deutschen ("Magierin") und englische Kuerzel

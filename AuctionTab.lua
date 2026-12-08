@@ -244,6 +244,19 @@ local function StockRow(parent, i)
     r:SetPoint("RIGHT", parent, "RIGHT", 0, 0)
     r.bg = r:CreateTexture(nil, "BACKGROUND")
     r.bg:SetAllPoints()
+    -- Tooltip: Vorschlag der Gruppe und was er deinem Charakter bringt
+    r:EnableMouse(true)
+    r:SetScript("OnEnter", function(self)
+        local g = self.group
+        if not g then return end
+        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+        GameTooltip:AddLine(g.label)
+        local e = g.value or g.best
+        if e then GameTooltip:AddDoubleLine(L["Suggestion"], e.name, 1, .82, 0, 1, 1, 1) end
+        if ns.AddStatGain then ns.AddStatGain(GameTooltip, g.kind, e) end
+        GameTooltip:Show()
+    end)
+    r:SetScript("OnLeave", GameTooltip_Hide)
     r.box = TargetBox(r)
     r.box:SetPoint("RIGHT", -4, 0)
     r.own = Text(r, "GameFontHighlightSmall", "RIGHT")
@@ -369,6 +382,7 @@ local function DrawStock(data)
         r.name:SetText(color .. g.label .. "|r")
         r.own:SetText(g.target and (color .. g.owned .. "/" .. g.target .. "|r") or tostring(g.owned))
         r.box.kind = g.kind
+        r.group = g
         -- nicht ueberschreiben, waehrend jemand tippt
         if not (r.box.HasFocus and r.box:HasFocus()) then
             r.box.shownText = g.target and tostring(g.target) or ""
