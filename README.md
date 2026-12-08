@@ -19,7 +19,8 @@ Languages: English and German (follows your game client).
 - **What is already applied:** armor kits and enchants on chest, legs, hands and feet, an active stone or oil on your
   weapons, a spike on your shield. Enhancements that would improve nothing are marked *no gain*.
 - **What you already have:** owned items are always listed, the group header shows your stock (bags and bank).
-- **Restock targets:** right-click a group to set how many you want to have (per character). The header shows what's
+- **Restock targets:** every group aims for one full stack by default; right-click a group to set your own amount
+  (per character, 0 = no target). The header shows what's
   missing. Groups that are full are hidden until something is missing again; *Only restock* also hides groups without a
   target. In the auction house tab, the **Stock** page on the right lists every group with a box for the amount, and
   picking an item suggests the missing amount.
@@ -37,7 +38,7 @@ Languages: English and German (follows your game client).
 A tab **Buff Bazaar** at the bottom of the auction house window: the same list on the left, a buy area on the right.
 1. Click an item, set the quantity.
 2. **Check price** asks the auction house for the current total (nothing is bought yet).
-3. **Buy** buys exactly that. A red warning shows when the price is more than 50 % above the usual price.
+3. **Buy** asks once more (quantity, total, what's still missing) and then buys exactly that. A red warning shows when the price is more than 50 % above the usual price.
 
 Commodities can be bought in any quantity; single auctions (and the old auction house) one stack per click –
 always the cheapest per item, never your own. Purchases arrive by mail.

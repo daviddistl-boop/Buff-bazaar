@@ -1,6 +1,6 @@
 # Buff Bazaar – Your consumables & enhancements shop
 
-*Text für die CurseForge-Projektseite (Beschreibung, Editor auf Markdown stellen). Englisch zuerst, darunter Deutsch. Stand: 0.9.0.*
+*Text für die CurseForge-Projektseite (Beschreibung, Editor auf Markdown stellen). Englisch zuerst, darunter Deutsch. Stand: 0.10.0.*
 
 ---
 
@@ -23,10 +23,10 @@ A small bar with the elixirs, flasks, scrolls, food and weapon oils/stones from 
 An item only shows up when it is **stronger than a buff you already have**, or when that buff runs out soon: scrolls are compared with scrolls and class buffs like Power Word: Fortitude (they don't stack), elixirs with elixirs, food with "Well Fed". Oils and stones disappear while your weapon is already enchanted. Hidden in combat. Drag to move, right-click to lock.
 
 ### Restock targets
-Right-click a group (e.g. "Healing potions") and enter how many you want to have. The header shows what's missing, full groups are hidden until something is missing again. In the auction house tab, the **Stock** page lists every group with a box for the amount.
+Every group aims for one full stack by default – right-click a group (e.g. "Healing potions") to set your own amount. The header shows what's missing, full groups are hidden until something is missing again. In the auction house tab, the **Stock** page lists every group with a box for the amount.
 
 ### Buy right in the auction house
-A **Buff Bazaar** tab at the bottom of the auction house: pick an item – the missing amount is already filled in – **Check price** asks the auction house for the real total, **Buy** buys exactly that. Optional **buy by clicking**: click a row to check the price, click again to buy. A warning shows when the price is far above the usual one, and you never buy your own auctions.
+A **Buff Bazaar** tab at the bottom of the auction house: pick an item – the missing amount is already filled in – **Check price** asks the auction house for the real total, **Buy** shows the total once more and asks if you're sure, then buys exactly that. Optional **buy by clicking**: click a row to check the price, click again to buy. A warning shows when the price is far above the usual one, and you never buy your own auctions.
 
 ### Prices
 - **Own scan** – one click on *Scan AH* reads every consumable and enhancement.
@@ -73,10 +73,10 @@ Eine kleine Leiste mit den Elixieren, Fläschchen, Rollen, Speisen und Waffenöl
 Ein Gegenstand erscheint nur, wenn er **stärker ist als ein Buff, den du schon hast**, oder wenn dieser bald ausläuft: Rollen werden mit Rollen und Klassen-Buffs wie Machtwort: Seelenstärke verglichen (sie stapeln nicht), Elixiere mit Elixieren, Speisen mit „Satt“. Öle und Steine verschwinden, solange deine Waffe schon verzaubert ist. Im Kampf ausgeblendet. Ziehen zum Verschieben, Rechtsklick zum Sperren.
 
 ### Ziel-Mengen
-Rechtsklick auf eine Gruppe (z. B. „Heiltränke“) und eingeben, wie viele du haben willst. Die Kopfzeile zeigt, was fehlt; volle Gruppen sind ausgeblendet, bis wieder etwas fehlt. Im Auktionshaus-Reiter listet die Seite **Vorrat** alle Gruppen mit einem Feld für die Menge.
+Jede Gruppe peilt ab Werk einen vollen Stapel an – per Rechtsklick auf eine Gruppe (z. B. „Heiltränke“) legst du eine eigene Menge fest. Die Kopfzeile zeigt, was fehlt; volle Gruppen sind ausgeblendet, bis wieder etwas fehlt. Im Auktionshaus-Reiter listet die Seite **Vorrat** alle Gruppen mit einem Feld für die Menge.
 
 ### Direkt im Auktionshaus kaufen
-Ein Reiter **Buff Bazaar** unten im Auktionshaus: Gegenstand wählen – die fehlende Menge ist schon eingetragen –, **Preis prüfen** fragt das Auktionshaus nach dem echten Gesamtpreis, **Kaufen** kauft genau das. Optional **Kaufen per Klick**: ein Klick auf die Zeile prüft den Preis, ein zweiter kauft. Eine Warnung erscheint, wenn der Preis weit über dem üblichen liegt, und eigene Angebote werden nie gekauft.
+Ein Reiter **Buff Bazaar** unten im Auktionshaus: Gegenstand wählen – die fehlende Menge ist schon eingetragen –, **Preis prüfen** fragt das Auktionshaus nach dem echten Gesamtpreis, **Kaufen** zeigt den Gesamtpreis noch einmal und fragt, ob du sicher bist – dann wird genau das gekauft. Optional **Kaufen per Klick**: ein Klick auf die Zeile prüft den Preis, ein zweiter kauft. Eine Warnung erscheint, wenn der Preis weit über dem üblichen liegt, und eigene Angebote werden nie gekauft.
 
 ### Preise
 - **Eigener Scan** – ein Klick auf *AH scannen* liest alle Verbrauchsgüter und Verstärkungen.

@@ -90,6 +90,7 @@ function UnitFactionGroup() return "Alliance" end
 function GetLocale() return LOCALE_UNDER_TEST end
 
 -- Gegenstaende: id -> { name, classID, subClassID, minLevel, tooltip = { lines } }
+StaticPopupDialogs = {}
 ITEMS = {}
 C_Item = {
     GetItemInfo = function(id)
@@ -499,7 +500,9 @@ EQUIPPED[5].link = "|Hitem:2000::::|h[Chest]|h"; EQUIPPED[5].enchant = nil
 EQUIPPED[7].enchant = "Reinforced (+32 Armor)"
 
 -- Ziel-Mengen: Heiltraenke 10 (3 vorhanden -> fehlt 7), Beweglichkeit 1 (keine -> fehlt 1)
+-- (erst ohne Standard-Ziel "voller Stapel", das kommt unten)
 function UnitName() return "Testchar" end
+ns.S.defaultStack = false
 ns.SetTarget("heal", 10)
 ns.SetTarget("stat:agi", 1)
 RunTimers()
@@ -542,6 +545,26 @@ eq("target removed", gm.heal.target, nil)
 eq("has targets", ns.HasTargets(), true)
 ns.ClearTargets()
 eq("targets cleared", ns.HasTargets(), false)
+-- Standard: ein voller Stapel (im Nachbau 20), eigene Angabe geht vor, 0 = kein Ziel, leer = Standard
+ns.S.defaultStack = true
+ns.S.hideStocked = false
+gm = Groups()
+eq("default target is a stack", gm.heal.target, 20)
+eq("default target marked", gm.heal.targetDefault, true)
+eq("default target missing", gm.heal.missing, 17)
+ns.SetTarget("heal", 5)
+gm = Groups()
+eq("own target wins", gm.heal.target, 5)
+eq("own target not default", gm.heal.targetDefault, nil)
+ns.SetTarget("heal", 0)
+gm = Groups()
+eq("0 = no target despite default", gm.heal.target, nil)
+ns.SetTarget("heal", "")
+gm = Groups()
+eq("empty = back to default", gm.heal.target, 20)
+ns.ClearTargets()
+ns.S.hideStocked = true
+ns.S.defaultStack = false
 
 -- Mindestdauer: kurze Wirkungen weg, Sofort-Traenke bleiben
 do
@@ -772,6 +795,23 @@ do
     V.opts.onSelect(cheap)
     eq("quick buy: overpriced not bought", #bought, before + 1)
     ns.BuyCancel()
+    -- mit Sicherheitsabfrage: der zweite Klick zeigt erst die Abfrage, "Kaufen" darin kauft
+    local asked
+    StaticPopup_Show = function(name, text, _, data) asked = { name = name, text = text, data = data } end
+    local need = { id = 13446, name = "Major Healing Potion", price = 25000, kind = "heal", show = "", owned = 0, usable = true, missing = 5 }
+    local beforeAsk = #bought
+    V.opts.onSelect(need)
+    V.opts.onSelect(need)
+    eq("confirm: dialog shown", asked and asked.name, "BUFFBAZAAR_CONFIRM_BUY")
+    eq("confirm: nothing bought before yes", #bought, beforeAsk)
+    eq("confirm: text has total", asked and asked.text:find(ns.Money(ns.buy.total), 1, true) ~= nil, true)
+    StaticPopupDialogs.BUFFBAZAAR_CONFIRM_BUY.OnAccept(nil, asked.data)
+    eq("confirm: yes buys", #bought, beforeAsk + 1)
+    StaticPopup_Show = nil
+    -- Text: Vorrat danach voll / es fehlt noch etwas
+    local fake = { stack = 5, name = "X", total = 100, unit = 20 }
+    eq("confirm text: full after", ns.BuyConfirmText(fake, { missing = 5 }):find("full", 1, true) ~= nil, true)
+    eq("confirm text: still missing", ns.BuyConfirmText(fake, { missing = 8 }):find("3", 1, true) ~= nil, true)
     ns.S.quickBuy = false
 end
 

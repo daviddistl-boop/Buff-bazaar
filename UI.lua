@@ -598,7 +598,7 @@ StaticPopupDialogs["BUFFBAZAAR_TARGET"] = {
 
 function ns.AskTarget(g)
     if not StaticPopup_Show then return end
-    local text = ns.Subst(L["How many \"{group}\" do you want to have? (0 = no target)"], { group = g.label })
+    local text = ns.Subst(L["How many \"{group}\" do you want to have? (0 = no target, empty = one full stack)"], { group = g.label })
     StaticPopup_Show("BUFFBAZAAR_TARGET", text, nil, { kind = g.kind, target = g.target })
 end
 

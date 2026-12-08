@@ -23,9 +23,11 @@ local DEFAULTS = {
     restockOnly   = false,   -- nur Gruppen zeigen, bei denen zur Ziel-Menge noch etwas fehlt
     minDuration   = 0,       -- Mindestdauer in Minuten (0 = aus); Sofort-Traenke und Dauerhaftes zaehlen nicht
     strongestOnly = true,    -- je Gruppe nur die staerksten benutzbaren Gegenstaende (keine Level-5-Rollen mit Level 30)
-    hideStocked   = true,    -- Gruppen ausblenden, deren Ziel-Menge erreicht ist (bis wieder etwas fehlt)
+    hideStocked   = true,
+    defaultStack  = true,    -- Gruppen ohne eigene Ziel-Menge: Ziel ist ein voller Stapel    -- Gruppen ausblenden, deren Ziel-Menge erreicht ist (bis wieder etwas fehlt)
     ahTab         = true,    -- eigener Reiter "Buff Bazaar" im Auktionshaus
-    quickBuy      = false,   -- AH-Reiter: Klick auf Zeile prueft den Preis, zweiter Klick kauft
+    quickBuy      = false,
+    confirmBuy    = true,    -- vor dem Kauf nachfragen (Menge, Gesamtpreis, was danach im Vorrat fehlt)   -- AH-Reiter: Klick auf Zeile prueft den Preis, zweiter Klick kauft
     ahOpenTab     = false,   -- beim Oeffnen des AH gleich diesen Reiter zeigen
     -- Buff-Leiste: Gegenstaende aus den Taschen zum Anklicken – nur, wenn sie staerker sind als ein aktiver Buff
     bar = {
@@ -72,16 +74,25 @@ local function CharKey()
     return (UnitName and UnitName("player") or "?") .. "-" .. (GetRealmName and GetRealmName() or "?")
 end
 
-function ns.Target(kind)
+-- Ziel-Menge einer Gruppe. Eigene Angabe (0 = kein Ziel) geht vor; sonst ein voller Stapel (stack),
+-- wenn "Standard: ein voller Stapel" an ist. Zweiter Rueckgabewert: true = Standard, nicht selbst gesetzt.
+function ns.Target(kind, stack)
     local t = ns.db.targets[CharKey()]
-    return t and t[kind] or 0
+    local own = t and t[kind]
+    if own ~= nil then return own, false end
+    if ns.S.defaultStack and stack and stack > 0 then return stack, true end
+    return 0, false
 end
 
+-- n: Zahl (0 = kein Ziel); leer/nil = zurueck zum Standard (ein voller Stapel)
 function ns.SetTarget(kind, n)
-    n = math.max(0, math.floor(tonumber(n) or 0))
     local key = CharKey()
     ns.db.targets[key] = ns.db.targets[key] or {}
-    ns.db.targets[key][kind] = n > 0 and n or nil
+    if n == nil or n == "" then
+        ns.db.targets[key][kind] = nil
+    else
+        ns.db.targets[key][kind] = math.max(0, math.floor(tonumber(n) or 0))
+    end
     ns.RequestRefresh()
 end
 
@@ -142,8 +153,11 @@ function ns.CheckInbox()
 end
 
 function ns.HasTargets()
+    if ns.S.defaultStack then return true end
     local t = ns.db.targets[CharKey()]
-    return t ~= nil and next(t) ~= nil
+    if not t then return false end
+    for _, n in pairs(t) do if n > 0 then return true end end
+    return false
 end
 
 function ns.ClearTargets()
@@ -320,7 +334,7 @@ function ns.BuildList()
                 if ok then
                     total = total + 1
                     local e = {
-                        id = id, name = d.name, link = d.link, icon = d.icon, quality = d.quality,
+                        id = id, name = d.name, link = d.link, icon = d.icon, quality = d.quality, stack = d.stack,
                         minLevel = d.minLevel, usable = d.minLevel <= level,
                         type = eff.type, kind = eff.kind, amount = eff.amount, show = eff.show, text = eff.text, duration = eff.duration,
                         price = price, src = src, age = age,
@@ -387,13 +401,15 @@ function ns.BuildList()
                 end
             end
             -- Ziel-Menge: wie viele fehlen noch?
-            local target = ns.Target(kind)
+            -- Standard: ein voller Stapel des staerksten Gegenstands der Gruppe
+            local ref = best or ownedBest or entries[1]
+            local target, isDefault = ns.Target(kind, ref and ref.stack)
             local missing = target > 0 and math.max(0, target - ownedTotal) or nil
             for _, e in ipairs(entries) do e.missing = missing end
             local g = {
                 kind = kind, label = ns.GroupLabel(kind), entries = entries, best = best, value = value,
                 owned = ownedTotal, incoming = incomingTotal > 0 and incomingTotal or nil, ownedBest = ownedBest, note = ns.AppliedNote(kind, applied),
-                target = target > 0 and target or nil, missing = missing,
+                target = target > 0 and target or nil, targetDefault = isDefault or nil, missing = missing,
             }
             stock[#stock + 1] = g
             local full = missing ~= nil and missing == 0

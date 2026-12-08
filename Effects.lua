@@ -17,9 +17,9 @@ local RequestLoad = C_Item and C_Item.RequestLoadItemDataByID
 local asked = {}
 local MAX_ASK = 5
 
--- { name, link, quality, minLevel, icon, classID, subClassID } oder nil, solange der Client sie noch laedt
+-- { name, link, quality, minLevel, icon, classID, subClassID, stack } oder nil, solange der Client sie noch laedt
 function ns.ItemData(itemID)
-    local name, link, quality, _, minLevel, _, _, _, _, icon, _, classID, subClassID = GetItemInfo(itemID)
+    local name, link, quality, _, minLevel, _, _, stack, _, icon, _, classID, subClassID = GetItemInfo(itemID)
     if not name then
         asked[itemID] = (asked[itemID] or 0) + 1
         if RequestLoad and asked[itemID] <= MAX_ASK then pcall(RequestLoad, itemID) end
@@ -27,7 +27,7 @@ function ns.ItemData(itemID)
     end
     return {
         name = name, link = link, quality = quality or 1, minLevel = minLevel or 0, icon = icon,
-        classID = classID, subClassID = subClassID,
+        classID = classID, subClassID = subClassID, stack = tonumber(stack) or 1,
     }
 end
 

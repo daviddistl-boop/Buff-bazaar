@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.0
+- Target amounts: every group now aims for **one full stack** by default (e.g. 20) – no need to set targets first.
+  Your own targets still win; 0 = no target, an empty box goes back to the stack. Shown grey under "Stock" while it's
+  the standard. Setting "Target: one full stack" turns it off.
+- New: **Ask before buying** (on by default). Before anything is bought, a dialog shows quantity, total price,
+  price per item and whether your stock is full after that (or how many are still missing) – Buy or Cancel.
+  Also for "buy by clicking".
+
 ## 0.9.2
 - Buff bar: when an item shows up because your buff runs out soon, the button shows how much time that buff has
   left (e.g. 1:45), counting down. Works for scrolls, elixirs, food ("Well Fed") and weapon oils/stones.

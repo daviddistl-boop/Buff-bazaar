@@ -142,6 +142,58 @@ ns.OnBuyChanged = DrawPane
 local SetMode, BuildStock
 
 ---------------------------------------------------------------------------
+-- Sicherheitsabfrage vor dem Kauf: Menge, Gesamtpreis, und was danach im Vorrat fehlt
+---------------------------------------------------------------------------
+if StaticPopupDialogs then
+    StaticPopupDialogs["BUFFBAZAAR_CONFIRM_BUY"] = {
+        text = "%s",
+        button1 = L["Buy"],
+        button2 = CANCEL or "Cancel",
+        timeout = 0,
+        whileDead = true,
+        hideOnEscape = true,
+        preferredIndex = 3,
+        -- der Klick auf "Kaufen" ist die Maus-Aktion, die das Auktionshaus fuer einen Kauf verlangt
+        OnAccept = function(_, data)
+            local b = ns.buy
+            if data and b.state == "confirm" and b.token == data.token and b.itemID == data.itemID then
+                ns.BuyConfirm()
+            end
+        end,
+    }
+end
+
+function ns.BuyConfirmText(b, e)
+    local lines = {
+        ns.Subst(L["Buy {n}x {item} for {total}?"], { n = b.stack, item = b.name or (e and e.name) or "?", total = ns.Money(b.total) }),
+        "|cff999999" .. ns.Subst(L["{unit} each"], { unit = ns.Money(b.unit) }) .. "|r",
+    }
+    if e and e.missing and e.missing > 0 then
+        local after = e.missing - (b.stack or 0)
+        if after <= 0 then
+            lines[#lines + 1] = "|cff55ff66" .. L["Your stock is full after that."] .. "|r"
+        else
+            lines[#lines + 1] = "|cffff8040" .. ns.Subst(L["After that, {n} are still missing."], { n = after }) .. "|r"
+        end
+    end
+    if ns.BuyOverpriced() then
+        lines[#lines + 1] = "|cffff5555" .. ns.Subst(L["Careful: {pct} % above the usual price!"],
+            { pct = math.floor((b.unit / b.expected - 1) * 100 + 0.5) }) .. "|r"
+    end
+    return table.concat(lines, "\n")
+end
+
+-- Kaufen: erst die Abfrage (wenn eingeschaltet), dann ns.BuyConfirm()
+local function BuyAsk()
+    local b = ns.buy
+    if b.state ~= "confirm" then return end
+    -- Massenware ohne Server-Preis: dieser Klick fragt nur den genauen Preis an, gekauft wird erst danach
+    if b.kind == "commodity" and b.serverPrice == false then ns.BuyConfirm() return end
+    if not ns.S.confirmBuy or not StaticPopup_Show then ns.BuyConfirm() return end
+    StaticPopup_Show("BUFFBAZAAR_CONFIRM_BUY", ns.BuyConfirmText(b, selected), nil, { token = b.token, itemID = b.itemID })
+end
+
+---------------------------------------------------------------------------
 -- Vorrat: Mindestmenge je Gruppe
 ---------------------------------------------------------------------------
 local STOCK_ROW = 22
@@ -154,7 +206,8 @@ local function TargetBox(parent)
     eb:SetMaxLetters(3)
     eb:SetJustifyH("CENTER")
     local function Save(self)
-        if self.kind then ns.SetTarget(self.kind, self:GetText()) end
+        -- unveraendert (z. B. nur hineingeklickt): nichts speichern, damit ein Standard-Ziel Standard bleibt
+        if self.kind and self:GetText() ~= self.shownText then ns.SetTarget(self.kind, self:GetText()) end
     end
     eb:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
     eb:SetScript("OnEscapePressed", function(self) self.kind = nil self:ClearFocus() ns.RequestRefresh() end)
@@ -192,7 +245,7 @@ BuildStock = function(pane)
     st.help:SetPoint("TOPLEFT", 10, -4)
     st.help:SetPoint("RIGHT", -8, 0)
     st.help:SetSpacing(2)
-    st.help:SetText(L["How many do you want of each group? Full groups are hidden in the list until something is missing again. Empty or 0 = no target."])
+    st.help:SetText(L["How many do you want of each group? Full groups are hidden in the list until something is missing again. Grey = one full stack (standard), empty = back to standard, 0 = no target."])
 
     -- Mindestdauer: Klick schaltet weiter (Aus, 1, 5, 10, 30 Min., 1, 2 Std.)
     local dl = Text(st, "GameFontNormalSmall")
@@ -259,7 +312,12 @@ local function DrawStock(data)
         r.own:SetText(g.target and (color .. g.owned .. "/" .. g.target .. "|r") or tostring(g.owned))
         r.box.kind = g.kind
         -- nicht ueberschreiben, waehrend jemand tippt
-        if not (r.box.HasFocus and r.box:HasFocus()) then r.box:SetText(g.target and tostring(g.target) or "") end
+        if not (r.box.HasFocus and r.box:HasFocus()) then
+            r.box.shownText = g.target and tostring(g.target) or ""
+            r.box:SetText(r.box.shownText)
+            -- Standard-Ziel (voller Stapel) grau, selbst gesetztes weiss
+            if g.targetDefault then r.box:SetTextColor(0.6, 0.6, 0.6) else r.box:SetTextColor(1, 1, 1) end
+        end
     end
     for i = n + 1, #st.rows do st.rows[i]:Hide() st.rows[i].box.kind = nil end
     st.content:SetHeight(math.max(10, n * STOCK_ROW))
@@ -345,7 +403,7 @@ local function BuildPane(parent)
     pane.main:SetPoint("TOPLEFT", ql, "BOTTOMLEFT", 0, -16)
     pane.main:SetScript("OnClick", function()
         if ns.buy.state == "confirm" and ns.buy.itemID == (selected and selected.id) then
-            ns.BuyConfirm()
+            BuyAsk()
         elseif selected then
             ns.BuyPrepare(selected, Qty())
         end
@@ -496,7 +554,7 @@ local function CreatePage(host, kind)
             local again = ns.S.quickBuy and ns.buy.state == "confirm" and ns.buy.itemID == e.id
             if again and not ns.BuyOverpriced() then
                 selected = e
-                ns.BuyConfirm()
+                BuyAsk()
                 if pane.mode ~= "buy" then SetMode("buy") else DrawPane() end
                 return
             end
