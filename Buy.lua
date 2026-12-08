@@ -27,6 +27,12 @@ local function Legacy() return HasLegacy() and (ns.AHMode() == "legacy" or not M
 
 local function Changed()
     if ns.OnBuyChanged then ns.OnBuyChanged() end
+    if ns.OnRestockBuyChanged then ns.OnRestockBuyChanged() end
+end
+
+-- gekauft (fuer "Alles auffuellen": weiter zum naechsten Gegenstand)
+local function Bought(itemID, n, cost)
+    if ns.OnBought then ns.OnBought(itemID, n, cost) end
 end
 
 -- /bazaar debug: zeigt, was beim Kaufen passiert
@@ -376,7 +382,9 @@ function ns.BuyConfirm()
             if buy.state == "buying" and buy.token == token then
                 ns.Print(ns.Subst(L["Purchase sent: {n}x {item} for {price}."], { n = buy.stack, item = buy.name, price = ns.Money(buy.total) }))
                 ns.AddIncoming(buy.itemID, buy.stack)
+                local id, n, cost = buy.itemID, buy.stack, buy.total
                 Reset("done", L["Purchase sent – it arrives in your mailbox."])
+                Bought(id, n, cost)
                 ns.RequestRefresh()
             end
         end)
@@ -414,14 +422,18 @@ ev:SetScript("OnEvent", function(_, event, a, b)
         if buy.state == "buying" and buy.kind == "commodity" then
             ns.Print(ns.Subst(L["Bought {n}x {item} for {price}."], { n = buy.qty, item = buy.name, price = ns.Money(buy.total) }))
             ns.AddIncoming(buy.itemID, buy.qty)
+            local id, n, cost = buy.itemID, buy.qty, buy.total
             Reset("done", L["Bought – it arrives in your mailbox."])
+            Bought(id, n, cost)
             ns.RequestRefresh()
         end
     elseif event == "AUCTION_HOUSE_PURCHASE_COMPLETED" then
         if buy.state == "buying" and buy.kind == "item" and (a == nil or a == buy.auctionID) then
             ns.Print(ns.Subst(L["Bought {n}x {item} for {price}."], { n = buy.stack, item = buy.name, price = ns.Money(buy.total) }))
             ns.AddIncoming(buy.itemID, buy.stack)
+            local id, n, cost = buy.itemID, buy.stack, buy.total
             Reset("done", L["Bought – it arrives in your mailbox."])
+            Bought(id, n, cost)
             ns.RequestRefresh()
         end
     elseif event == "UI_ERROR_MESSAGE" or event == "AUCTION_HOUSE_SHOW_ERROR" then

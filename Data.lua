@@ -53,7 +53,7 @@ ns.GROUP_ORDER = {
     "armor",
     "absorb:fire", "absorb:frost", "absorb:nature", "absorb:shadow", "absorb:arcane", "absorb:holy", "absorb",
     "resist:all", "resist:fire", "resist:frost", "resist:nature", "resist:shadow", "resist:arcane",
-    "other",
+    "fishing", "xp", "other",
 }
 
 ---------------------------------------------------------------------------
@@ -61,7 +61,7 @@ ns.GROUP_ORDER = {
 -- Gemeinsam: Heilung, Ausdauer, Ruestung, Schutz und Widerstand, "Sonstiges".
 ---------------------------------------------------------------------------
 local COMMON = {
-    "heal", "maxhp", "stat:sta", "stat:all", "armor", "heal_mana", "other",
+    "heal", "maxhp", "stat:sta", "stat:all", "armor", "heal_mana", "fishing", "xp", "other",
     "absorb", "absorb:fire", "absorb:frost", "absorb:nature", "absorb:shadow", "absorb:arcane", "absorb:holy",
     "resist:all", "resist:fire", "resist:frost", "resist:nature", "resist:shadow", "resist:arcane",
 }

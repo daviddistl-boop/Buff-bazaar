@@ -7,6 +7,7 @@ local ADDON, ns = ...
 local L = ns.L
 
 local PANE_W = 236
+local ARROW = " |TInterface\\ChatFrame\\ChatFrameExpandArrow:12|t" -- Pfeil: Knopf oeffnet eine Auswahlliste
 local tab, page, view, pane
 local selected
 
@@ -84,6 +85,7 @@ local function DrawPane()
         L["Price"] .. ": " .. (e.price and ns.Money(e.price) or "–") .. (e.isValue and "  |cff55ff66€|r" or "")
             .. (e.isBest and "  |cffffd100★|r" or ""),
     }
+    if e.perHour then lines[#lines + 1] = "|cffbbbbbb" .. L["Cost per hour"] .. ": " .. ns.Money(e.perHour) .. "|r" end
     if e.owned > 0 then lines[#lines + 1] = "|cff88bbff" .. ns.OwnedText(e) .. "|r" end
     if e.incoming and e.incoming > 0 then
         lines[#lines + 1] = "|cffbbbbbb" .. ns.Subst(L["({n} in the mail)"], { n = e.incoming }) .. "|r"
@@ -135,6 +137,19 @@ local function DrawPane()
         pane.status:SetText(msg or "")
         pane.main:SetText(L["Check price"])
         pane.main:SetEnabled(ns.CanBuy())
+    end
+    -- "Alles auffuellen" laeuft: Fortschritt, Ueberspringen und Stopp
+    local it = ns.RestockCurrent and ns.RestockCurrent()
+    if it then
+        local R = ns.restock
+        local head = "|cffffd100" .. ns.Subst(L["Restock all: {i} of {n} – {group}"], { i = R.i, n = #R.list, group = it.label }) .. "|r"
+        pane.status:SetText(head .. "\n" .. (pane.status:GetText() or ""))
+        pane.cancel:SetText(L["Skip"])
+        pane.cancel:Show()
+        pane.stop:Show()
+    else
+        pane.cancel:SetText(L["Cancel"])
+        pane.stop:Hide()
     end
 end
 ns.OnBuyChanged = DrawPane
@@ -189,6 +204,8 @@ local function BuyAsk()
     if b.state ~= "confirm" then return end
     -- Massenware ohne Server-Preis: dieser Klick fragt nur den genauen Preis an, gekauft wird erst danach
     if b.kind == "commodity" and b.serverPrice == false then ns.BuyConfirm() return end
+    -- "Alles auffuellen": die Einkaufsliste wurde schon bestaetigt – nur bei auffallend hohem Preis noch einmal fragen
+    if ns.restock and ns.restock.active and not ns.BuyOverpriced() then ns.BuyConfirm() return end
     if not ns.S.confirmBuy or not StaticPopup_Show then ns.BuyConfirm() return end
     StaticPopup_Show("BUFFBAZAAR_CONFIRM_BUY", ns.BuyConfirmText(b, selected), nil, { token = b.token, itemID = b.itemID })
 end
@@ -247,37 +264,63 @@ BuildStock = function(pane)
     st.help:SetSpacing(2)
     st.help:SetText(L["How many do you want of each group? Full groups are hidden in the list until something is missing again. Grey = one full stack (standard), empty = back to standard, 0 = no target."])
 
-    -- Mindestdauer: Klick schaltet weiter (Aus, 1, 5, 10, 30 Min., 1, 2 Std.)
-    local dl = Text(st, "GameFontNormalSmall")
-    dl:SetPoint("TOPLEFT", st.help, "BOTTOMLEFT", 0, -10)
-    dl:SetText(L["Minimum duration"])
-    st.dur = Btn(st, "", 90)
-    st.dur:SetHeight(20)
-    st.dur:SetPoint("LEFT", dl, "RIGHT", 8, 0)
-    local STEPS = { 0, 1, 5, 10, 30, 60, 120 }
-    st.dur:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    st.dur:SetScript("OnClick", function(_, button)
-        local cur, idx = ns.S.minDuration or 0, 1
-        for i, v in ipairs(STEPS) do if v == cur then idx = i end end
-        idx = button == "RightButton" and (idx - 2) % #STEPS + 1 or idx % #STEPS + 1
-        ns.S.minDuration = STEPS[idx]
-        ns.SettingsChanged()
-    end)
-    st.dur:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine(L["Minimum duration"])
-        GameTooltip:AddLine(L["Hide items that last shorter. Instant potions (healing, mana) are always shown."], 1, 1, 1, true)
-        GameTooltip:AddLine(L["Click: longer – right-click: shorter"], .5, .5, .5)
-        GameTooltip:Show()
-    end)
-    st.dur:SetScript("OnLeave", GameTooltip_Hide)
+    -- Drei Auswahllisten untereinander: bevorzugte Dauer, Mindestdauer, Schwerpunkt (Klick oeffnet die Liste)
+    local X = 112
+    local function Choice(anchor, label, width, values, get, set, tip)
+        local fs = Text(st, "GameFontNormalSmall")
+        fs:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, anchor == st.help and -12 or -14)
+        fs:SetText(label)
+        local b = Btn(st, "", width)
+        b:SetHeight(20)
+        b:SetPoint("LEFT", st, "LEFT", X, 0)
+        b:SetPoint("TOP", fs, "TOP", 0, 5)
+        local row = { values = values, get = get, set = function(v) set(v) ns.SettingsChanged() end }
+        b:SetScript("OnClick", function(self) if ns.ShowChoiceMenu then ns.ShowChoiceMenu(self, row) end end)
+        b:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:AddLine(label)
+            GameTooltip:AddLine(tip, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", GameTooltip_Hide)
+        b.row = row
+        return b, fs
+    end
+    local MIN_VALUES = {}
+    for _, m in ipairs({ 0, 1, 5, 10, 30, 60, 120 }) do
+        MIN_VALUES[#MIN_VALUES + 1] = { m, m > 0 and ns.FormatDuration(m * 60) or L["Off"] }
+    end
+    local pl
+    st.pref, pl = Choice(st.help, L["Preferred duration"], 90, ns.PREF_DURATION_VALUES(),
+        function() return ns.S.prefDuration or 0 end, function(v) ns.S.prefDuration = tonumber(v) or 0 end,
+        L["When restocking and there is a choice, buy items that last at least this long."])
+    local dl
+    st.dur, dl = Choice(pl, L["Minimum duration"], 90, MIN_VALUES,
+        function() return ns.S.minDuration or 0 end, function(v) ns.S.minDuration = tonumber(v) or 0 end,
+        L["Hide items that last shorter. Instant potions (healing, mana) and buff food are always shown."])
+    local fl
+    st.focus, fl = Choice(dl, L["Main effect"], 112, ns.FocusValues(),
+        function() return ns.Focus() or "" end, function(v) ns.SetFocus(v) end,
+        L["Per character. With a main effect, only matching armor kits, weapon oils/stones and buff food are restocked and shown in the buff bar. Elixirs and scrolls stay as they are."])
 
     local cw = PANE_W - 34 -- Breite der Zeilen (Platz fuer die Scrollleiste)
     local sf = CreateFrame("ScrollFrame", nil, st, "UIPanelScrollFrameTemplate")
-    sf:SetPoint("TOPLEFT", dl, "BOTTOMLEFT", -4, -22)
-    sf:SetPoint("BOTTOMRIGHT", -26, 4)
+    sf:SetPoint("TOPLEFT", fl, "BOTTOMLEFT", -4, -22)
+    sf:SetPoint("BOTTOMRIGHT", -26, 30)
     local content = CreateFrame("Frame", nil, sf)
     content:SetSize(cw, 10)
+
+    -- Alles auffuellen: kauft fuer jede Gruppe, was zur Ziel-Menge fehlt (mit Abfrage vorher)
+    st.fill = Btn(st, L["Restock all"], PANE_W - 16)
+    st.fill:SetPoint("BOTTOMLEFT", 8, 4)
+    st.fill:SetScript("OnClick", function() ns.RestockAsk() end)
+    st.fill:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine(L["Restock all"])
+        GameTooltip:AddLine(L["Buys what's missing in every group – the best value (€) in the missing amount. Shows the list and the total first."], 1, 1, 1, true)
+        GameTooltip:Show()
+    end)
+    st.fill:SetScript("OnLeave", GameTooltip_Hide)
 
     -- Spaltenkoepfe ueber "hast" und dem Eingabefeld
     local hOwn = Text(st, "GameFontDisableSmall", "RIGHT")
@@ -297,7 +340,18 @@ local function DrawStock(data)
     local st = pane and pane.stockArea
     if not st or not data or not data.stock then return end
     local md = ns.S.minDuration or 0
-    st.dur:SetText(md > 0 and ns.FormatDuration(md * 60) or L["Off"])
+    st.dur:SetText((md > 0 and ns.FormatDuration(md * 60) or L["Off"]) .. ARROW)
+    local focus = ns.Focus()
+    st.focus:SetText((focus and ns.GroupLabel(focus) or L["Everything"]) .. ARROW)
+    local pd = ns.S.prefDuration or 0
+    st.pref:SetText((pd > 0 and ns.FormatDuration(pd * 60) or L["Any"]) .. ARROW)
+    local plan, total = ns.RestockPlan(data)
+    if #plan > 0 then
+        st.fill:SetText(L["Restock all"] .. " (" .. ns.Money(total) .. ")")
+    else
+        st.fill:SetText(L["Restock all"])
+    end
+    st.fill:SetEnabled(#plan > 0 and ns.CanBuy() and not (ns.restock and ns.restock.active))
     local n = 0
     for _, g in ipairs(data.stock) do
         n = n + 1
@@ -416,7 +470,13 @@ local function BuildPane(parent)
 
     pane.cancel = Btn(buy, L["Cancel"], 100)
     pane.cancel:SetPoint("TOPLEFT", pane.status, "BOTTOMLEFT", 0, -10)
-    pane.cancel:SetScript("OnClick", function() ns.BuyCancel() end)
+    pane.cancel:SetScript("OnClick", function()
+        if ns.restock and ns.restock.active then ns.RestockSkip() else ns.BuyCancel() end
+    end)
+    pane.stop = Btn(buy, L["Stop"], 80)
+    pane.stop:SetPoint("LEFT", pane.cancel, "RIGHT", 6, 0)
+    pane.stop:SetScript("OnClick", function() ns.RestockStop() end)
+    pane.stop:Hide()
 
     pane.show = Btn(buy, L["Show in auction house"], PANE_W - 20)
     pane.show:SetPoint("BOTTOMLEFT", 10, 4)
@@ -558,6 +618,9 @@ local function CreatePage(host, kind)
                 if pane.mode ~= "buy" then SetMode("buy") else DrawPane() end
                 return
             end
+            -- anderer Gegenstand gewaehlt, waehrend "Alles auffuellen" laeuft: das beenden
+            local cur = ns.RestockCurrent and ns.RestockCurrent()
+            if cur and cur.e.id ~= e.id then ns.RestockStop() end
             if ns.buy.state == "confirm" and ns.buy.itemID ~= e.id then ns.BuyCancel() end
             selected = e
             -- Menge: was in der Gruppe zur Mindestmenge fehlt (gekaufte Ware in der Post zaehlt schon mit), sonst 1
@@ -577,6 +640,16 @@ local function CreatePage(host, kind)
         end,
     })
     host:HookScript("OnHide", function() ns.ShowAuctionTab(false) end)
+end
+
+-- von "Alles auffuellen": Gegenstand und Menge rechts im Kauf-Bereich zeigen
+function ns.AuctionSelect(e, qty)
+    selected = e
+    if pane and pane.qty then pane.qty:SetText(tostring(qty or 1)) end
+    if view then view.selected = e.id ns.DrawView(view) end
+    if pane then
+        if pane.mode ~= "buy" then SetMode("buy") else DrawPane() end
+    end
 end
 
 function ns.SetupAuctionTab()

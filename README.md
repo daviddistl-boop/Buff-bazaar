@@ -32,6 +32,11 @@ Languages: English and German (follows your game client).
   - **★ Best** – the strongest one you can use right now (with a price).
   - **€ Best value** – the lowest price per point among those with at least 50 % of the best effect
     (adjustable). Without this limit the "best value" would usually be the weakest potion.
+- **Preferred duration** (settings / *Stock*): when restocking, prefer items that last at least this long.
+- **Main effect** per character (settings): for armor kits, weapon oils/stones and food – where only one works at a
+  time – only the matching effect gets a target and is restocked.
+- **Cost per hour:** what an item costs for one hour of its effect – in the tooltip, and as sort mode *per hour*
+  (then the last column shows it).
 - Columns: how many you own (bags and bank), level, duration, effect, price, price per point (per 100 points for potions that restore hundreds).
 - Click a row while the auction house is open: it searches for that item. Shift-click links it in chat.
 
@@ -40,6 +45,9 @@ A tab **Buff Bazaar** at the bottom of the auction house window: the same list o
 1. Click an item, set the quantity.
 2. **Check price** asks the auction house for the current total (nothing is bought yet).
 3. **Buy** asks once more (quantity, total, what's still missing) and then buys exactly that. A red warning shows when the price is more than 50 % above the usual price.
+
+**Restock all** (under *Stock*): buys what's missing in every group – the best value in the missing amount. A dialog
+shows the shopping list and the estimated total first; then one click on **Buy** per item, *Skip* and *Stop* any time.
 
 Commodities can be bought in any quantity; single auctions (and the old auction house) one stack per click –
 always the cheapest per item, never your own. Purchases arrive by mail.
@@ -89,7 +97,7 @@ Not needed. If it is installed, Buff Bazaar also uses its public `OneForAll_API`
 - `/bazaar debug` – show what the auction house answers while checking a price or buying
 
 ## Development
-- `lua5.1 tests/run.lua` – tests outside the game (effect parsing in English and German, list, OneForAll registration, scan)
+- `lua tests/run.lua` (Lua 5.1 or newer) – tests outside the game (effect parsing in English and German, list, OneForAll registration, scan)
 - `python tools/build_zip.py` – builds `dist/BuffBazaar-<version>.zip`
 - Release: see [RELEASE.md](RELEASE.md)
 

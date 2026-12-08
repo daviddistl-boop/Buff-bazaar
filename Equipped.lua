@@ -20,8 +20,10 @@ ns.KIT_SLOTS = {
 local MAIN_HAND, OFF_HAND = 16, 17
 local ARMOR_CLASS, SHIELD_SUB = 4, 6
 
+-- Farbcodes und WoW-Grammatik ("|4Stunde:Stunden;") entfernen, wie in Effects.lua
 local function Plain(t)
-    return (t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn[^:]*:", ""):gsub("|r", "")
+    if ns.PlainText then return ns.PlainText(t) end
+    return ((t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn[^:]*:", ""):gsub("|r", ""))
 end
 
 -- "Verzaubert: %s" ohne Platzhalter (moderne Tooltips stellen das vor die Verzauberung)
@@ -111,6 +113,14 @@ function ns.Applied()
                 sh.text = EnchantText(OFF_HAND)
                 local kind, amount = nil, 0
                 if sh.text then kind, amount = ns.ParseEffect(sh.text, "shield") end
+                -- am Schild steht oft nur der Name: "Mithrilstachel (16-20)" -> Stachel mit 16-20 Schaden
+                if kind ~= "spike" and sh.text then
+                    local low = sh.text:lower()
+                    local a, b = low:match("(%d+)%s*%-%s*(%d+)")
+                    if a and (low:find("stachel", 1, true) or low:find("spike", 1, true) or low:find("dorn", 1, true)) then
+                        kind, amount = "spike", (tonumber(a) + tonumber(b)) / 2
+                    end
+                end
                 if kind == "spike" then sh.state, sh.amount = "spike", amount else sh.state = "enchant" end
             end
             out.shield = sh

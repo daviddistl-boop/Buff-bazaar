@@ -119,11 +119,22 @@ function ns.TooltipLines(itemID)
     return out
 end
 
+-- WoW-Grammatik "|4Einzahl:Mehrzahl;" ("1 |4Stunde:Stunden;"): passende Form nach der Zahl davor,
+-- sonst die Einzahl. Ohne das liest man aus "|4Stunde" eine 4 ("4 Stunden" statt "1 Stunde").
+local function Grammar(t)
+    t = t:gsub("(%d+)(%s*)|4([^:;]*):([^;]*);", function(n, sp, one, many)
+        return n .. sp .. (tonumber(n) == 1 and one or many)
+    end)
+    return (t:gsub("|4([^:;]*):([^;]*);", "%1"))
+end
+
 local function Plain(t)
     -- Farbcodes entfernen: klassisch |cffRRGGBB und modern |cnIQ1: / |cnNAME:
     -- geschuetzte Leerzeichen (U+00A0, z. B. "1 Stunde") wie normale behandeln
-    return ((t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn[^:]*:", ""):gsub("|r", ""):gsub("\194\160", " "))
+    t = (t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|cn[^:]*:", ""):gsub("|r", ""):gsub("\194\160", " ")
+    return Grammar(t)
 end
+ns.PlainText = Plain
 
 ---------------------------------------------------------------------------
 -- Woerter
@@ -170,6 +181,8 @@ local WORDS = {
     rage     = { "%f[%a]rage%f[%A]", "%f[%a]wut%f[%A]" },
     block    = { "block" },
     crit     = { "critical", "kritisch" },
+    xp       = { "experience", "erfahrung" },
+    fishing  = { "fishing", "angelfertigkeit", "angeln" },
 }
 local PATTERN = { all = true, rage = true } -- Eintraege mit Lua-Mustern statt einfachem Text
 
@@ -311,7 +324,10 @@ function ns.ParseEffect(text, itype)
     end
 
     pos = Find(low, "spellpow")
-    if not pos and Find(low, "spell") and Find(low, "damage") then pos = Find(low, "damage") end
+    if not pos and Find(low, "spell") and Find(low, "damage") then
+        -- die Zahl steht vor dem Wort: "7 Zauberschaden" -> ab "Zauber" suchen, nicht ab "schaden"
+        pos = math.min(Find(low, "spell"), Find(low, "damage"))
+    end
     if pos then
         local school = School(low)
         local n = AmountNear(low, pos)
@@ -339,6 +355,14 @@ function ns.ParseEffect(text, itype)
         local n = AmountNear(low, bestPos)
         return "stat:" .. best, n, "+" .. n
     end
+
+    -- Angelfertigkeit (Fisch-Essen)
+    pos = Find(low, "fishing")
+    if pos then local n = AmountNear(low, pos) return "fishing", n, "+" .. n end
+
+    -- nur mehr Erfahrung (bei Buff-Essen in WoW Forever oft dabei; zaehlt nur, wenn sonst nichts erkannt wurde)
+    pos = Find(low, "xp")
+    if pos then local n = AmountNear(low, pos) return "xp", n, "+" .. n .. "%" end
 
     return "other", 0, ""
 end
@@ -393,7 +417,7 @@ function ns.FormatDuration(sec)
     local L = ns.L
     if not sec then return "" end
     if sec < 0 then return L["permanent"] end
-    if sec >= 3600 and sec % 3600 == 0 then return ns.Subst(L["{n} hr"], { n = sec / 3600 }) end
+    if sec >= 3600 and sec % 3600 == 0 then return ns.Subst(L["{n} hr"], { n = math.floor(sec / 3600) }) end
     if sec >= 60 then return ns.Subst(L["{n} min"], { n = math.floor(sec / 60) }) end
     return ns.Subst(L["{n} sec"], { n = sec })
 end
@@ -421,6 +445,45 @@ local function UseText(lines)
     return text
 end
 
+-- "Klassen: Magier" / "Classes: Mage, Warlock" -> { ["magier"] = true } oder nil (alle Klassen)
+local CLASS_PREFIXES = { "classes:", "klassen:" }
+local function ClassesFrom(lines)
+    local prefix = ITEM_CLASSES_ALLOWED and ITEM_CLASSES_ALLOWED:gsub("%%s", ""):lower()
+    for i, line in ipairs(lines) do
+        if i > 1 then
+            local low = Plain(line):lower()
+            local rest
+            if prefix and prefix ~= "" and low:sub(1, #prefix) == prefix then rest = low:sub(#prefix + 1) end
+            if not rest then
+                for _, p in ipairs(CLASS_PREFIXES) do
+                    if low:sub(1, #p) == p then rest = low:sub(#p + 1) end
+                end
+            end
+            if rest then
+                local set = {}
+                for name in rest:gmatch("[^,]+") do
+                    name = name:match("^%s*(.-)%s*$")
+                    if name ~= "" then set[name] = true end
+                end
+                return set
+            end
+        end
+    end
+end
+
+-- Darf der eigene Charakter den Gegenstand benutzen (Klassen-Zeile im Tooltip)?
+function ns.ClassAllowed(info)
+    if not info or not info.classes then return true end
+    local name, token = UnitClass and UnitClass("player")
+    if not name then return true end
+    if info.classes[name:lower()] then return true end
+    -- weibliche Klassennamen im Deutschen ("Magierin") und englische Kuerzel
+    local female = LOCALIZED_CLASS_NAMES_FEMALE and token and LOCALIZED_CLASS_NAMES_FEMALE[token]
+    local male = LOCALIZED_CLASS_NAMES_MALE and token and LOCALIZED_CLASS_NAMES_MALE[token]
+    if (female and info.classes[female:lower()]) or (male and info.classes[male:lower()]) then return true end
+    return false
+end
+
 local cache = {}
 
 -- Auswertung mit Grund: info oder nil, Grund
@@ -445,7 +508,7 @@ function ns.Analyze(itemID)
         local part = text:sub(pos)
         kind, amount, show = ns.ParseEffect(part)
         return { type = "food", kind = "food/" .. (kind or "other"), amount = amount or 0, show = show or "", text = text,
-            duration = ns.ParseDuration(part) }, "ok"
+            duration = ns.ParseDuration(part), classes = ClassesFrom(lines) }, "ok"
     end
     if itype == "enhance" then
         itype = ns.EnhanceType(d.name, text)
@@ -457,7 +520,7 @@ function ns.Analyze(itemID)
         kind, amount, show = ns.ParseEffect(text)
     end
     return { type = itype, kind = kind, amount = amount or 0, show = show or "", text = text,
-        duration = ns.ParseDuration(text) }, "ok"
+        duration = ns.ParseDuration(text), classes = ClassesFrom(lines) }, "ok"
 end
 
 function ns.Effect(itemID)

@@ -32,6 +32,18 @@ local function PerText(e)
     return ns.Money(e.perPoint)
 end
 
+-- Kosten je Stunde (nur bei Wirkungen mit Dauer)
+local function HourText(e)
+    if not e.perHour then return "" end
+    return ns.Money(e.perHour)
+end
+
+-- rechte Spalte: je Punkt, oder bei Sortierung "je Stunde" die Kosten je Stunde
+local function LastColText(e)
+    if ns.S.sortMode == "hour" then return HourText(e) end
+    return PerText(e)
+end
+
 local function Age(sec)
     if not sec then return "" end
     if sec < 3600 then return ns.Subst(L["{n} min"], { n = math.max(1, math.floor(sec / 60)) }) end
@@ -133,6 +145,7 @@ local function RowTooltip(row)
         GameTooltip:AddDoubleLine(L["Price"], ns.Money(e.price), 1, .82, 0, 1, 1, 1)
         GameTooltip:AddDoubleLine(L["Source"], src, 1, .82, 0, 1, 1, 1)
         if e.perPoint then GameTooltip:AddDoubleLine(L["Price per point"], PerText(e), 1, .82, 0, 1, 1, 1) end
+        if e.perHour then GameTooltip:AddDoubleLine(L["Cost per hour"], HourText(e), 1, .82, 0, 1, 1, 1) end
     else
         GameTooltip:AddLine(L["No price yet – scan the auction house."], .6, .6, .6)
     end
@@ -326,7 +339,7 @@ local function FillItemRow(r, e, odd, selected)
     r.eff:SetText(e.show ~= "" and e.show or "–")
     r.dur:SetText("|cffbbbbbb" .. ns.FormatDuration(e.duration) .. "|r")
     r.price:SetText(e.price and ns.Money(e.price) or "|cff666666–|r")
-    r.per:SetText(PerText(e))
+    r.per:SetText(LastColText(e))
 end
 
 ---------------------------------------------------------------------------
@@ -373,8 +386,23 @@ function ns.BuildView(parent, opts)
     v.status:SetPoint("TOPLEFT", v.title, "BOTTOMLEFT", 0, -4)
     v.status:SetPoint("RIGHT", parent, "RIGHT", -250, 0)
 
+    -- Einstellungen (Zahnrad) ganz rechts, daneben "AH scannen"
+    v.settings = Button(parent, "", 26)
+    v.settings:SetPoint("TOPRIGHT", -10, -8)
+    local gear = v.settings:CreateTexture(nil, "OVERLAY")
+    gear:SetTexture("Interface\\Buttons\\UI-OptionsButton")
+    gear:SetSize(14, 14)
+    gear:SetPoint("CENTER")
+    v.settings:SetScript("OnClick", function() ns.OpenSettings() end)
+    v.settings:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+        GameTooltip:AddLine(L["Settings"])
+        GameTooltip:Show()
+    end)
+    v.settings:SetScript("OnLeave", GameTooltip_Hide)
+
     v.scan = Button(parent, L["Scan AH"], 104)
-    v.scan:SetPoint("TOPRIGHT", -10, -8)
+    v.scan:SetPoint("RIGHT", v.settings, "LEFT", -4, 0)
     v.scan:SetScript("OnClick", function()
         if ns.scanState.running then ns.StopScan() else ns.StartScan() end
     end)
@@ -389,7 +417,9 @@ function ns.BuildView(parent, opts)
     v.sort = Button(parent, "", 120)
     v.sort:SetPoint("RIGHT", v.scan, "LEFT", -6, 0)
     v.sort:SetScript("OnClick", function()
-        ns.S.sortMode = ns.S.sortMode == "value" and "best" or "value"
+        -- staerkste -> Preis je Punkt -> Kosten je Stunde -> staerkste
+        local nextMode = { best = "value", value = "hour", hour = "best" }
+        ns.S.sortMode = nextMode[ns.S.sortMode] or "best"
         ns.SettingsChanged()
     end)
 
@@ -416,6 +446,7 @@ function ns.BuildView(parent, opts)
         return fs
     end
     local hPer = H(L["per point"], COL.per, head, "RIGHT")
+    v.hPer = hPer
     local hPrice = H(L["Price"], COL.price, hPer, "LEFT")
     local hEff = H(L["Effect"], COL.eff, hPrice, "LEFT")
     local hDur = H(L["Duration"], COL.dur, hEff, "LEFT")
@@ -458,7 +489,9 @@ end
 function ns.DrawView(v)
     if not v.parent:IsVisible() then return end
     v.status:SetText(StatusText())
-    v.sort:SetText(ns.S.sortMode == "value" and L["Sort: value"] or L["Sort: strongest"])
+    local sortLabel = { value = L["Sort: value"], hour = L["Sort: per hour"] }
+    v.sort:SetText(sortLabel[ns.S.sortMode] or L["Sort: strongest"])
+    v.hPer:SetText(ns.S.sortMode == "hour" and L["per hour"] or L["per point"])
     v.all:Sync()
     v.restock:Sync()
     v.strong:Sync()
@@ -617,14 +650,14 @@ function ns.OpenStandalone()
         f:SetScript("OnDragStart", f.StartMoving)
         f:SetScript("OnDragStop", f.StopMovingOrSizing)
         f:SetFrameStrata("HIGH")
-        if f.TitleText then f.TitleText:SetText("Buff Bazaar " .. ns.VERSION) end
+        if type(f.TitleText) == "table" then f.TitleText:SetText("Buff Bazaar " .. ns.VERSION) end
         tinsert(UISpecialFrames, "BuffBazaarFrame")
         -- Zahnrad: Einstellungen
         local gear = CreateFrame("Button", nil, f)
         gear:SetSize(16, 16)
         gear:SetPoint("TOPRIGHT", -28, -4)
-        gear:SetNormalTexture("Interface\Buttons\UI-OptionsButton")
-        gear:SetHighlightTexture("Interface\Buttons\UI-Common-MouseHilight", "ADD")
+        gear:SetNormalTexture("Interface\\Buttons\\UI-OptionsButton")
+        gear:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
         gear:SetScript("OnClick", function() f:Hide() ns.OpenSettings() end)
         gear:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")

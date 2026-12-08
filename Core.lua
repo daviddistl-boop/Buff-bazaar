@@ -14,7 +14,7 @@ local DEFAULTS = {
     priceSource   = "auto",  -- "auto", "scan", "auctionator", "tsm"
     scanFreshHours = 24,     -- "automatisch": eigener Scan gilt so lange vor Auctionator/TSM
     autoScan      = false,   -- beim Oeffnen des AH scannen (hoechstens alle 30 Minuten)
-    sortMode      = "best",  -- "best" (staerkste Wirkung zuerst) oder "value" (Preis je Punkt)
+    sortMode      = "best",  -- "best" (staerkste Wirkung zuerst), "value" (Preis je Punkt) oder "hour" (Kosten je Stunde)
     showAll       = false,   -- auch Wirkungen, die fuer die Klasse nichts bringen
     levelAhead    = 0,       -- auch Gegenstaende zeigen, die erst in X Leveln benutzbar sind
     showNoPrice   = false,   -- auch Gegenstaende ohne Preis
@@ -22,6 +22,7 @@ local DEFAULTS = {
     valueShare    = 50,      -- Preis-Tipp nur unter Gegenstaenden mit mind. X % der besten Wirkung
     restockOnly   = false,   -- nur Gruppen zeigen, bei denen zur Ziel-Menge noch etwas fehlt
     minDuration   = 0,       -- Mindestdauer in Minuten (0 = aus); Sofort-Traenke und Dauerhaftes zaehlen nicht
+    prefDuration  = 0,       -- bevorzugte Dauer in Minuten (0 = egal): beim Auffuellen lieber Gegenstaende, die so lange halten
     strongestOnly = true,    -- je Gruppe nur die staerksten benutzbaren Gegenstaende (keine Level-5-Rollen mit Level 30)
     hideStocked   = true,
     defaultStack  = true,    -- Gruppen ohne eigene Ziel-Menge: Ziel ist ein voller Stapel    -- Gruppen ausblenden, deren Ziel-Menge erreicht ist (bis wieder etwas fehlt)
@@ -63,6 +64,7 @@ local function InitDB()
     db.prices = type(db.prices) == "table" and db.prices or {}
     db.targets = type(db.targets) == "table" and db.targets or {}
     db.incoming = type(db.incoming) == "table" and db.incoming or {}
+    db.focus = type(db.focus) == "table" and db.focus or {}
     ns.S = db.settings
     ns.db = db
 end
@@ -150,6 +152,55 @@ function ns.CheckInbox()
         end
     end
     ns.RequestRefresh()
+end
+
+---------------------------------------------------------------------------
+-- Schwerpunkt je Charakter ("sp", "ap", "stat:agi" ...): wo nur eins zur Zeit geht – Ruestungssets (je Platz),
+-- Waffenoel/-stein (eine Verzauberung), Buff-Essen (ein "Satt") – bekommt nur dieser ein Standard-Ziel
+---------------------------------------------------------------------------
+ns.EXCLUSIVE_TYPES = { armorkit = true, weapon = true, food = true }
+ns.FOCUS_OPTIONS = { "sp", "healing", "ap", "stat:str", "stat:agi", "stat:sta", "stat:int", "stat:spi", "armor", "mp5" }
+local PHYSICAL = { ap = true, ["stat:str"] = true, ["stat:agi"] = true }
+
+-- Auswahl fuer "Bevorzugte Dauer" (Minuten, 0 = egal)
+function ns.PREF_DURATION_VALUES()
+    return {
+        { 0, L["Any"] }, { 30, ns.FormatDuration(1800) }, { 60, ns.FormatDuration(3600) }, { 120, ns.FormatDuration(7200) },
+    }
+end
+
+-- Auswahl fuer den Schwerpunkt
+function ns.FocusValues()
+    local v = { { "", L["Everything (no main effect)"] } }
+    for _, k in ipairs(ns.FOCUS_OPTIONS) do v[#v + 1] = { k, ns.GroupLabel(k) } end
+    return v
+end
+
+function ns.Focus()
+    local f = ns.db and ns.db.focus[CharKey()]
+    return (f and f ~= "") and f or nil
+end
+
+function ns.SetFocus(f)
+    ns.db.focus[CharKey()] = (f and f ~= "") and f or nil
+    ns.RequestRefresh()
+end
+
+-- passt eine Wirkung ("armorkit/sp", "weapon/wdamage", "food/stat:agi" ...) zum Schwerpunkt? Ohne Schwerpunkt: ja
+function ns.FocusMatches(kind)
+    local f = ns.Focus()
+    if not f then return true end
+    local base = kind:match("^%a+/(.+)$") or kind
+    if base == f or base:sub(1, #f + 1) == f .. ":" then return true end
+    -- Wetzsteine und Krit auf der Waffe: fuer wer koerperlich zuschlaegt
+    if (base == "wdamage" or base == "crit") and PHYSICAL[f] then return true end
+    return false
+end
+
+-- Gruppe einer Art, bei der nur eins zur Zeit geht, aber nicht der Schwerpunkt?
+function ns.OffFocus(kind)
+    local t = kind:match("^(%a+)/")
+    return t ~= nil and ns.EXCLUSIVE_TYPES[t] and not ns.FocusMatches(kind) or false
 end
 
 function ns.HasTargets()
@@ -259,7 +310,7 @@ function ns.GroupLabel(kind)
         heal = L["Healing potions"], mana = L["Mana potions"], heal_mana = L["Health and mana"],
         mp5 = L["Mana regeneration"], rage = L["Rage"], maxhp = L["Maximum health"], maxmana = L["Maximum mana"],
         ap = L["Attack power"], sp = L["Spell damage"], healing = L["Healing power"], armor = L["Armor"],
-        absorb = L["Damage absorption"], other = L["Other"],
+        absorb = L["Damage absorption"], xp = L["Experience"], fishing = L["Fishing"], other = L["Other"],
     }
     return names[kind] or kind
 end
@@ -267,6 +318,7 @@ end
 ns.TYPE_LABEL = {
     potion = L["Potion"], elixir = L["Elixir"], flask = L["Flask"], scroll = L["Scroll"],
     weapon = L["Weapon enhancement"], shield = L["Shield enhancement"], armorkit = L["Armor enhancement"],
+    food = L["Buff food"],
 }
 
 ---------------------------------------------------------------------------
@@ -317,11 +369,14 @@ function ns.BuildList()
             if ns.ItemPending(id) then pending = pending + 1 end
         else
             local eff = ns.Effect(id)
+            -- nur fuer andere Klassen ("Klassen: Magier"): nie zeigen, auch nicht mit "Alle zeigen"
+            if eff and not ns.ClassAllowed(eff) then eff = nil end
             if eff and S.types[eff.type] ~= false then
                 local ok = true
                 if not S.showAll and not ns.IsRelevant(eff.kind, relevant, class) then ok = false end
                 if eff.kind == "other" and not S.showOther then ok = false end
-                if (S.minDuration or 0) > 0 and eff.duration and eff.duration >= 0
+                -- Mindestdauer: nicht fuer Buff-Essen ("satt" haelt immer nur kurz, meist 15 Min.)
+                if (S.minDuration or 0) > 0 and eff.type ~= "food" and eff.duration and eff.duration >= 0
                     and eff.duration < S.minDuration * 60 then ok = "short" end
                 if d.minLevel > level + (S.levelAhead or 0) then ok = false end
                 local price, src, age = ns.GetPrice(id)
@@ -342,6 +397,8 @@ function ns.BuildList()
                     }
                     ns.RateApplied(e, applied)
                     if price and eff.amount and eff.amount > 0 then e.perPoint = price / eff.amount end
+                    -- Kosten je Stunde: was die Wirkung eine Stunde lang kostet (nicht bei Sofort-Traenken/dauerhaft)
+                    if price and eff.duration and eff.duration > 0 then e.perHour = price * 3600 / eff.duration end
                     byKind[eff.kind] = byKind[eff.kind] or {}
                     table.insert(byKind[eff.kind], e)
                 end
@@ -385,6 +442,10 @@ function ns.BuildList()
                 if S.sortMode == "value" and a.perPoint and b.perPoint and a.perPoint ~= b.perPoint then
                     return a.perPoint < b.perPoint
                 end
+                if S.sortMode == "hour" and (a.perHour ~= nil) ~= (b.perHour ~= nil) then return a.perHour ~= nil end
+                if S.sortMode == "hour" and a.perHour and b.perHour and a.perHour ~= b.perHour then
+                    return a.perHour < b.perHour
+                end
                 if a.amount ~= b.amount then return a.amount > b.amount end
                 if a.price and b.price and a.price ~= b.price then return a.price < b.price end
                 return a.name < b.name
@@ -403,7 +464,32 @@ function ns.BuildList()
             -- Ziel-Menge: wie viele fehlen noch?
             -- Standard: ein voller Stapel des staerksten Gegenstands der Gruppe
             local ref = best or ownedBest or entries[1]
-            local target, isDefault = ns.Target(kind, ref and ref.stack)
+            -- Dauerhaftes: Ruestungssets so viele, wie Plaetze verbessert werden koennen; Schildstachel 1, wenn ein
+            -- besserer etwas bringt; nichts, wenn nichts mehr etwas bringt
+            local stack = ref and ref.stack
+            local anyUse = false
+            for _, e in ipairs(entries) do if not e.noUse then anyUse = true end end
+            if not anyUse then
+                stack = nil
+            elseif ref and ref.type == "armorkit" then
+                local slots = 0
+                for _, e in ipairs(entries) do
+                    if not e.noUse and e.usable and (e.helpSlots or 0) > slots then slots = e.helpSlots end
+                end
+                stack = slots > 0 and slots or nil
+            elseif ref and ref.type == "shield" then
+                stack = 1
+            elseif ref and ref.duration == -1 then
+                stack = nil
+            end
+            -- Schwerpunkt: bei Ruestungssets, Waffenoel/-stein und Essen nur die passende Wirkung
+            if stack and ns.OffFocus(kind) then
+                stack = nil
+            elseif ref and ref.type == "food" and not ns.Focus() and ownedTotal <= 0 then
+                -- ohne Schwerpunkt, nur ein "Satt" zur Zeit: Standard-Ziel nur fuer Essen, das du schon hast
+                stack = nil
+            end
+            local target, isDefault = ns.Target(kind, stack)
             local missing = target > 0 and math.max(0, target - ownedTotal) or nil
             for _, e in ipairs(entries) do e.missing = missing end
             local g = {

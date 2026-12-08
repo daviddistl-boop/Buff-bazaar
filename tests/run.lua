@@ -3,6 +3,9 @@
 -- Bildet die benoetigten WoW- und OneForAll-Schnittstellen nach, laedt alle Dateien wie die .toc
 -- und prueft das Lesen der Wirkungen (Deutsch und Englisch), die Liste und die Anmeldung bei OneForAll.
 
+-- auch mit neuerem Lua (5.2+) lauffaehig, WoW selbst nutzt 5.1
+unpack = unpack or table.unpack
+
 local failures, passed = 0, 0
 local function eq(name, got, want)
     if got == want then
@@ -475,6 +478,7 @@ for _, e in ipairs(kitGroup.entries) do
     if e.name == "Rugged Armor Kit" then rugged = e end
 end
 eq("rugged helps chest and legs", rugged.helpSlots, 2)
+eq("kits: target = slots you can improve", kitGroup.target, rugged.usable and 2 or 1)
 eq("thick helps chest only", thick.helpSlots, 1)
 eq("kit note", kitGroup.note and #kitGroup.note, 4)
 eq("weapon note", byKind["weapon/wdamage"].note[1]:find("Sharpened", 1, true) ~= nil, true)
@@ -495,6 +499,20 @@ EQUIPPED[17] = nil
 d2 = ns.BuildList()
 for _, g in ipairs(d2.groups) do if g.kind == "shield/spike" then kg = g end end
 eq("no shield: spike not best", kg.best, nil)
+EQUIPPED[17] = shieldLink
+-- Schild mit Stachel, im Tooltip nur der Name: "Mithrilstachel (16-20)" -> Thoriumstachel (20-30) hilft, kein Standard-Ziel
+EQUIPPED[17] = { link = "|Hitem:2003:1704:::|h[Shield]|h", shield = true, enchant = "Mithrilstachel (16-20)" }
+applied = ns.Applied()
+eq("spike by name", applied.shield and applied.shield.state, "spike")
+eq("spike by name amount", applied.shield and applied.shield.amount, 18)
+d2 = ns.BuildList()
+for _, g in ipairs(d2.stock) do if g.kind == "shield/spike" then kg = g end end
+eq("better spike: target 1", kg.target, 1)
+EQUIPPED[17].enchant = "Thoriumstachel (20-30)"
+d2 = ns.BuildList()
+for _, g in ipairs(d2.stock) do if g.kind == "shield/spike" then kg = g end end
+eq("same spike: no gain", kg.entries[1].noUse, true)
+eq("permanent: no default target", kg.target, nil)
 EQUIPPED[17] = shieldLink
 EQUIPPED[5].link = "|Hitem:2000::::|h[Chest]|h"; EQUIPPED[5].enchant = nil
 EQUIPPED[7].enchant = "Reinforced (+32 Armor)"
@@ -565,6 +583,53 @@ eq("empty = back to default", gm.heal.target, 20)
 ns.ClearTargets()
 ns.S.hideStocked = true
 ns.S.defaultStack = false
+
+-- Kosten je Stunde: Preis auf eine Stunde Wirkung umgerechnet, nicht bei Sofort-Traenken
+do
+    local checked, instantOk = 0, true
+    for _, g in ipairs(ns.BuildList().stock) do
+        for _, e in ipairs(g.entries) do
+            if e.price and e.duration and e.duration > 0 then
+                eq("per hour " .. e.name, e.perHour, e.price * 3600 / e.duration)
+                checked = checked + 1
+            elseif not e.duration and e.perHour then
+                instantOk = false
+            end
+        end
+    end
+    eq("per hour: some entries checked", checked > 0, true)
+    eq("per hour: none for instant potions", instantOk, true)
+end
+
+-- Alles auffuellen: Einkaufsliste aus den Gruppen, denen etwas fehlt
+do
+    local A = { id = 1, name = "Elixir A", price = 100, usable = true }
+    local B = { id = 2, name = "Scroll B", price = 50, usable = true }
+    local list, total, noPrice = ns.RestockPlan({ stock = {
+        { label = "Agility", missing = 5, value = A, best = A },
+        { label = "Strength", missing = 0, value = B, best = B },   -- voll: nichts kaufen
+        { label = "Stamina", missing = 2, best = B },               -- kein Preis-Tipp: das Staerkste
+        { label = "Spirit", missing = 3 },                          -- ohne Preis: auslassen
+    } })
+    eq("restock: items", #list, 2)
+    eq("restock: qty", list[1] and list[1].qty, 5)
+    eq("restock: falls back to best", list[2] and list[2].e.name, "Scroll B")
+    eq("restock: total", total, 5 * 100 + 2 * 50)
+    eq("restock: no price counted", noPrice, 1)
+    eq("restock: text lists item", ns.RestockText(list, total, noPrice):find("5x Elixir A", 1, true) ~= nil, true)
+    eq("restock: idle at start", ns.restock.active, false)
+    -- bevorzugte Dauer: Rolle (30 Min., Preis-Tipp) gegen Elixier (1 Std.) -> mit 1 Std. das Elixier
+    local scroll = { id = 3, name = "Scroll", price = 40, usable = true, amount = 8, duration = 1800 }
+    local elixir = { id = 4, name = "Elixir", price = 90, usable = true, amount = 6, duration = 3600 }
+    local grp = { label = "Agility", missing = 3, value = scroll, best = scroll, entries = { scroll, elixir } }
+    ns.S.prefDuration = 0
+    eq("pref duration any: value", ns.RestockPick(grp).name, "Scroll")
+    ns.S.prefDuration = 60
+    eq("pref duration 1h: elixir", ns.RestockPick(grp).name, "Elixir")
+    ns.S.prefDuration = 120
+    eq("pref duration 2h, none that long: value", ns.RestockPick(grp).name, "Scroll")
+    ns.S.prefDuration = 0
+end
 
 -- Mindestdauer: kurze Wirkungen weg, Sofort-Traenke bleiben
 do
@@ -944,6 +1009,70 @@ do
     ITEMS[991007] = { name = "Tough Jerky", classID = 0, subClassID = 5, minLevel = 1,
         tooltip = { "Use: Restores 61 health over 18 sec. Must remain seated while eating." } }
     eq("plain food is no buff food", ns.Effect(991007), nil)
+    -- WoW Forever: Zauberschaden-Essen mit Erfahrungsbonus; die Zahl steht vor "Zauberschaden"
+    ITEMS[991008] = { name = "Weisenfisch Supreme", classID = 0, subClassID = 5, minLevel = 1,
+        tooltip = { "Benutzen: Stellt im Verlauf von 24 Sek. 664 Punkt(e) Gesundheit wieder her. Ihr müsst beim Essen sitzen bleiben. Wenn Ihr mindestens 10 Sek. mit Essen verbringt, werdet Ihr satt und erhaltet 15 Min. lang 7 Zauberschaden. Außerdem wird die durch Siege erhaltene Erfahrung um 5% erhöht. (1 Sek. Abklingzeit)" } }
+    eq("sp food kind", ns.Effect(991008) and ns.Effect(991008).kind, "food/sp")
+    eq("sp food amount", ns.Effect(991008) and ns.Effect(991008).amount, 7)
+    -- nur Erfahrung: eigene Gruppe statt "Sonstiges"
+    ITEMS[991009] = { name = "Forever Bread", classID = 0, subClassID = 5, minLevel = 1,
+        tooltip = { "Use: Restores 200 health over 18 sec. If you spend at least 10 seconds eating you will become well fed and experience gained from kills is increased by 5% for 15 min." } }
+    eq("xp food kind", ns.Effect(991009) and ns.Effect(991009).kind, "food/xp")
+    eq("xp food label", ns.GroupLabel("food/xp"), "Buff food: Experience")
+    ITEMS[991010] = { name = "Stoppelfischwels", classID = 0, subClassID = 5, minLevel = 1,
+        tooltip = { "Benutzen: Stellt im Verlauf von 24 Sek. 664 Punkt(e) Gesundheit wieder her. Ihr müsst beim Essen sitzen bleiben. Wenn Ihr mindestens 10 Sek. mit Essen verbringt, werdet Ihr satt und erhaltet 15 Min. lang 8 Angelfertigkeit. Außerdem wird die durch Siege erhaltene Erfahrung um 5% erhöht. (1 Sek. Abklingzeit)" } }
+    eq("fishing food kind", ns.Effect(991010) and ns.Effect(991010).kind, "food/fishing")
+    eq("fishing food amount", ns.Effect(991010) and ns.Effect(991010).amount, 8)
+    -- Klassen-Zeile: "Klassen: Magier" -> fuer den Krieger (Nachbau) nicht benutzbar
+    ITEMS[991011] = { name = "Schriftrolle des Katzenfamiliars", subClassID = 4, minLevel = 1,
+        tooltip = { "Benutzen: Beschwört für 1 Stunde einen treuen Katzenfamiliar. Dessen Anwesenheit erhöht Eure Intelligenz um 12. (1 Sek. Abklingzeit)", "Klassen: Magier" } }
+    eq("class line read", ns.Effect(991011) and ns.Effect(991011).classes and ns.Effect(991011).classes["magier"], true)
+    eq("mage only: not for warrior", ns.ClassAllowed(ns.Effect(991011)), false)
+    eq("no class line: everyone", ns.ClassAllowed(ns.Effect(991010)), true)
+    eq("1 Stunde = 1 hour", ns.Effect(991011) and ns.Effect(991011).duration, 3600)
+    -- so liefert das Spiel den Text: "1 |4Stunde:Stunden;" – die 4 ist keine Zahl
+    ITEMS[991012] = { name = "Elixier der geringen Seelenstärke", subClassID = 2, minLevel = 1,
+        tooltip = { "Benutzen: Erhöht die maximale Gesundheit des Spielers 1 |4Stunde:Stunden; lang um 120." } }
+    eq("grammar: 1 hour, not 4", ns.Effect(991012) and ns.Effect(991012).duration, 3600)
+    eq("grammar: plural", ns.PlainText("2 |4Stunde:Stunden;"), "2 Stunden")
+    -- Standard-Ziel fuer Essen nur, wenn du davon schon etwas hast
+    do
+        local savedOwned, savedNoPrice, savedDefault, savedAll = OWNED, ns.S.showNoPrice, ns.S.defaultStack, ns.S.showAll
+        table.insert(ns.KNOWN_ITEMS, 991008)
+        ns.S.showNoPrice, ns.S.defaultStack, ns.S.showAll = true, true, true
+        local function FoodGroup()
+            for _, g in ipairs(ns.BuildList().stock) do if g.kind == "food/sp" then return g end end
+        end
+        OWNED = nil
+        local g = FoodGroup()
+        eq("food without stock: no default target", g and g.target, nil)
+        OWNED = { [991008] = { 2, 2 } }
+        g = FoodGroup()
+        eq("food you have: default target", g and g.target, 20)
+        -- Schwerpunkt: Zauberschaden -> Zauberschaden-Essen bekommt sein Ziel auch ohne Vorrat; Beweglichkeit -> keins
+        OWNED = nil
+        ns.SetFocus("sp")
+        g = FoodGroup()
+        eq("focus sp: sp food target without stock", g and g.target, 20)
+        -- Mindestdauer 30 Min.: Buff-Essen (15 Min.) bleibt trotzdem in der Liste
+        ns.S.minDuration = 30
+        g = FoodGroup()
+        eq("min duration does not hide food", g ~= nil, true)
+        ns.S.minDuration = 0
+        ns.SetFocus("stat:agi")
+        g = FoodGroup()
+        eq("focus agi: sp food no target", g and g.target, nil)
+        eq("focus agi: stones fit", ns.FocusMatches("weapon/wdamage"), true)
+        eq("focus agi: wizard oil off", ns.OffFocus("weapon/sp"), true)
+        eq("focus agi: elixirs never off", ns.OffFocus("sp"), false)
+        ns.SetFocus("sp")
+        eq("focus sp: school kits fit", ns.FocusMatches("armorkit/sp:fire"), true)
+        eq("focus sp: ap kit off", ns.OffFocus("armorkit/ap"), true)
+        ns.SetFocus(nil)
+        eq("no focus: everything fits", ns.OffFocus("armorkit/ap"), false)
+        table.remove(ns.KNOWN_ITEMS)
+        OWNED, ns.S.showNoPrice, ns.S.defaultStack, ns.S.showAll = savedOwned, savedNoPrice, savedDefault, savedAll
+    end
     eq("food kind in group order", (function()
         for _, k in ipairs(ns.OrderedKinds()) do if k == "food/stat:sta" then return true end end
         return false

@@ -44,6 +44,15 @@ function ns.SettingsRows()
             type = "button", label = L["Open the list"], text = L["Open"],
             onClick = function() ns.Open() end,
         },
+        { type = "heading", text = L["Your character"] },
+        {
+            type = "dropdown", label = L["Main effect"],
+            desc = L["Armor kits, weapon oils/stones and food: only one at a time – only this effect gets a target."],
+            tooltip = L["Per character. With a main effect, only matching armor kits, weapon oils/stones and buff food are restocked and shown in the buff bar. Elixirs and scrolls stay as they are."],
+            values = ns.FocusValues(),
+            get = function() return ns.Focus() or "" end,
+            set = function(value) ns.SetFocus(value) ns.SettingsChanged() end,
+        },
         { type = "heading", text = L["List"] },
         { type = "text", text = L["Buff Bazaar groups potions, elixirs, flasks and scrolls by their effect. ★ marks the strongest one you can use, € the best value: the lowest price per point among those with at least the share of the best effect set below."] },
         toggle(L["Show all effects"], L["Also effects that do nothing for your class."], "showAll"),
@@ -56,7 +65,7 @@ function ns.SettingsRows()
             L["Per group only the strongest items you can use – no level 5 scrolls at level 30. Weaker ones that last longer stay, so do items you own."]),
         {
             type = "dropdown", label = L["Minimum duration"],
-            desc = L["Hide items that last shorter. Instant potions (healing, mana) are always shown."],
+            desc = L["Hide items that last shorter. Instant potions (healing, mana) and buff food are always shown."],
             values = {
                 { 0, L["Off"] }, { 1, ns.FormatDuration(60) }, { 5, ns.FormatDuration(300) }, { 10, ns.FormatDuration(600) },
                 { 30, ns.FormatDuration(1800) }, { 60, ns.FormatDuration(3600) }, { 120, ns.FormatDuration(7200) },
@@ -64,13 +73,20 @@ function ns.SettingsRows()
             get = function() return S().minDuration or 0 end,
             set = function(value) S().minDuration = tonumber(value) or 0 ns.SettingsChanged() end,
         },
+        {
+            type = "dropdown", label = L["Preferred duration"],
+            desc = L["When restocking and there is a choice, buy items that last at least this long."],
+            values = ns.PREF_DURATION_VALUES(),
+            get = function() return S().prefDuration or 0 end,
+            set = function(value) S().prefDuration = tonumber(value) or 0 ns.SettingsChanged() end,
+        },
         toggle(L["Target: one full stack"], L["Groups without their own target amount aim for one full stack (e.g. 20). Set 0 for no target."], "defaultStack"),
         toggle(L["Hide groups that are stocked up"], L["A group with a target amount disappears once you have enough – and comes back when something is missing."], "hideStocked"),
         toggle(L["Show items without a price"], L["Items nobody sells right now (or not scanned yet)."], "showNoPrice"),
         toggle(L["Show \"Other\""], L["Water breathing, free action, swiftness …"], "showOther"),
         {
             type = "dropdown", label = L["Sorting"],
-            values = { { "best", L["Strongest effect first"] }, { "value", L["Lowest price per point first"] } },
+            values = { { "best", L["Strongest effect first"] }, { "value", L["Lowest price per point first"] }, { "hour", L["Lowest cost per hour first"] } },
             get = function() return S().sortMode end,
             set = function(value) S().sortMode = value ns.SettingsChanged() end,
         },
@@ -239,7 +255,11 @@ local function HideMenu()
     if menu then menu:Hide() end
 end
 
-local function ShowMenu(owner, row)
+local ShowMenu
+-- Auswahlliste unter einem Knopf (auch fuer den Vorrat-Bereich im Auktionshaus): row = { values, get, set }
+function ns.ShowChoiceMenu(owner, row) ShowMenu(owner, row) end
+
+ShowMenu = function(owner, row)
     if not menu then
         menu = CreateFrame("Frame", "BuffBazaarSettingsMenu", UIParent)
         menu:SetFrameStrata("FULLSCREEN_DIALOG")

@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.12.0
+- New: **Restock all** (auction house tab → "Stock"). Buys what's missing in every group – the best value (€) in the
+  missing amount. First a dialog lists everything with the estimated total; then item by item: Buff Bazaar asks
+  the auction house for the real price, one click on "Buy" buys it and it moves on to the next. "Skip" and "Stop"
+  any time. Only items priced far above the usual price ask once more.
+- New: **cost per hour** – what an item costs for one hour of its effect (e.g. 2g for 1 hour beats 1.50g for
+  30 minutes). In the tooltip, in the buy area, and as a sort mode: the sort button now cycles strongest → price →
+  per hour, and in "per hour" the last column shows the cost per hour.
+- Fix: a shield spike shown only by name on your shield ("Mithril Spike (16-20)") is recognized – spikes that
+  aren't better are marked "no gain".
+- Armor kits and shield spikes no longer get "one full stack" as target. Armor kits aim for as many as you can
+  actually improve (free or weaker slots), a shield spike for 1 when a better one helps.
+- Fix: spell damage food like "… 15 Min. lang 7 Zauberschaden" was read with the wrong number (the 5 % experience
+  bonus behind it). It now shows as "Buff food: Spell damage" with the right value.
+- Food with a fishing bonus ("8 Angelfertigkeit") gets its own group "Buff food: Fishing", food that only gives
+  more experience "Buff food: Experience" – instead of "Other".
+- Buff food only gets the standard target (one full stack) for food you already have (bags, bank, mail) – you can
+  only be "Well Fed" once, so no more 0/20 for every food. Your own targets still work as before.
+- New: **main effect** per character (settings → "Your character"), e.g. spell damage. Armor kits, weapon
+  oils/stones and food work one at a time – with a main effect only the matching ones get a target, are restocked
+  and show up in the buff bar (no more buying all three armor kits). Sharpening stones count for attack power,
+  Strength and Agility. Elixirs and scrolls are not affected.
+  Set it in the settings or under "Minimum duration" on the "Stock" page.
+- New: **preferred duration** (settings and "Stock" page): when restocking and a group has a choice, buy items that
+  last at least this long – e.g. the 1-hour elixir instead of the 30-minute scroll.
+- "Stock" page: preferred duration, minimum duration and main effect are now dropdown lists.
+- New: settings button (gear) next to "Scan AH" in the list.
+- Fix: the gear in Buff Bazaar's own window showed no icon.
+- Minimum duration no longer hides buff food ("Well Fed" always lasts only about 15 minutes).
+- Fix: durations like "1 Stunde" showed as 4 hours (the game sends "1 |4Stunde:Stunden;", and the 4 was read as
+  the number). Affects duration, cost per hour, minimum and preferred duration.
+- Fix: items only for other classes ("Classes: Mage" in the tooltip, e.g. Scroll of the Cat Familiar) are no longer
+  listed or offered in the buff bar.
+
 ## 0.11.0
 - New: **buff food** in the list – food that makes you "Well Fed", grouped by its effect ("Buff food: Stamina",
   "Buff food: Agility", …) with ★ best and € best value, prices from the scan, Auctionator or TSM, stock and targets.

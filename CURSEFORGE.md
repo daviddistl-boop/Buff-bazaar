@@ -1,6 +1,6 @@
 # Buff Bazaar – Your consumables & enhancements shop
 
-*Text für die CurseForge-Projektseite (Beschreibung, Editor auf Markdown stellen). Englisch zuerst, darunter Deutsch. Stand: 0.11.0.*
+*Text für die CurseForge-Projektseite (Beschreibung, Editor auf Markdown stellen). Englisch zuerst, darunter Deutsch. Stand: 0.12.0.*
 
 ---
 
@@ -15,6 +15,8 @@ Buff Bazaar looks at everything the auction house offers to make your character 
 - **Only what helps you** – your class, your level. A warrior sees no mana potions, a mage no sharpening stones. *Show all* turns that off.
 - **Strongest only** – per group only the strongest items you can use, no level 5 scrolls at level 30. A weaker item that lasts longer stays.
 - **Minimum duration** (optional) – hide everything that lasts shorter, e.g. under 30 minutes. Instant potions stay.
+- **Main effect** per character – e.g. spell damage: only matching armor kits, weapon oils and food are restocked.
+- **Cost per hour** – what an item costs for one hour of its effect, also as a sort mode.
 - **★ Best** – the strongest one you can use. **€ Best value** – the lowest price per point among the strong ones (not just the weakest potion).
 - **Duration, price, price per point** and **how many you already have** (bags, bank and what's still in the mail).
 - **What's already applied** – armor kits and enchants on chest, legs, hands and feet, an active stone or oil on your weapon, a spike on your shield. Enhancements that improve nothing are marked *no gain*.
@@ -24,7 +26,7 @@ A small bar with the elixirs, flasks, scrolls, food and weapon oils/stones from 
 An item only shows up when it is **stronger than a buff you already have**, or when that buff runs out soon: scrolls are compared with scrolls and class buffs like Power Word: Fortitude (they don't stack), elixirs with elixirs, food with "Well Fed". Oils and stones disappear while your weapon is already enchanted. Hidden in combat. Drag to move, right-click to lock.
 
 ### Restock targets
-Every group aims for one full stack by default – right-click a group (e.g. "Healing potions") to set your own amount. The header shows what's missing, full groups are hidden until something is missing again. In the auction house tab, the **Stock** page lists every group with a box for the amount.
+Every group aims for one full stack by default – right-click a group (e.g. "Healing potions") to set your own amount. The header shows what's missing, full groups are hidden until something is missing again. In the auction house tab, the **Stock** page lists every group with a box for the amount – and **Restock all** buys everything that's missing: first the shopping list with the total, then one click per item.
 
 ### Buy right in the auction house
 A **Buff Bazaar** tab at the bottom of the auction house: pick an item – the missing amount is already filled in – **Check price** asks the auction house for the real total, **Buy** shows the total once more and asks if you're sure, then buys exactly that. Optional **buy by clicking**: click a row to check the price, click again to buy. A warning shows when the price is far above the usual one, and you never buy your own auctions.
@@ -66,6 +68,8 @@ Buff Bazaar schaut sich alles im Auktionshaus an, was deinen Charakter eine Zeit
 - **Nur, was dir hilft** – deine Klasse, dein Level. Ein Krieger sieht keine Manatränke, ein Magier keine Wetzsteine. *Alle zeigen* schaltet das ab.
 - **Nur die stärksten** – je Gruppe nur die stärksten Gegenstände, die du benutzen kannst, keine Level-5-Rollen auf Level 30. Ein schwächerer, der länger hält, bleibt.
 - **Mindestdauer** (optional) – blendet alles aus, was kürzer wirkt, z. B. unter 30 Minuten. Sofort wirkende Tränke bleiben.
+- **Schwerpunkt** je Charakter – z. B. Zauberschaden: nur passende Rüstungssets, Waffenöle und Essen werden aufgefüllt.
+- **Kosten je Stunde** – was ein Gegenstand für eine Stunde Wirkung kostet, auch als Sortierung.
 - **★ Beste Wahl** – das Stärkste, das du benutzen kannst. **€ Preis-Tipp** – der geringste Preis je Punkt unter den starken (nicht einfach der schwächste Trank).
 - **Dauer, Preis, Preis je Punkt** und **wie viele du schon hast** (Taschen, Bank und was noch in der Post liegt).
 - **Was schon angebracht ist** – Rüstungssets und Verzauberungen an Brust, Beinen, Händen und Füßen, ein aktiver Stein oder ein Öl auf der Waffe, ein Stachel am Schild. Was nichts verbessert, ist mit *bringt nichts* markiert.
@@ -75,7 +79,7 @@ Eine kleine Leiste mit den Elixieren, Fläschchen, Rollen, Speisen und Waffenöl
 Ein Gegenstand erscheint nur, wenn er **stärker ist als ein Buff, den du schon hast**, oder wenn dieser bald ausläuft: Rollen werden mit Rollen und Klassen-Buffs wie Machtwort: Seelenstärke verglichen (sie stapeln nicht), Elixiere mit Elixieren, Speisen mit „Satt“. Öle und Steine verschwinden, solange deine Waffe schon verzaubert ist. Im Kampf ausgeblendet. Ziehen zum Verschieben, Rechtsklick zum Sperren.
 
 ### Ziel-Mengen
-Jede Gruppe peilt ab Werk einen vollen Stapel an – per Rechtsklick auf eine Gruppe (z. B. „Heiltränke“) legst du eine eigene Menge fest. Die Kopfzeile zeigt, was fehlt; volle Gruppen sind ausgeblendet, bis wieder etwas fehlt. Im Auktionshaus-Reiter listet die Seite **Vorrat** alle Gruppen mit einem Feld für die Menge.
+Jede Gruppe peilt ab Werk einen vollen Stapel an – per Rechtsklick auf eine Gruppe (z. B. „Heiltränke“) legst du eine eigene Menge fest. Die Kopfzeile zeigt, was fehlt; volle Gruppen sind ausgeblendet, bis wieder etwas fehlt. Im Auktionshaus-Reiter listet die Seite **Vorrat** alle Gruppen mit einem Feld für die Menge – und **Alles auffüllen** kauft alles, was fehlt: erst die Einkaufsliste mit Summe, dann ein Klick je Gegenstand.
 
 ### Direkt im Auktionshaus kaufen
 Ein Reiter **Buff Bazaar** unten im Auktionshaus: Gegenstand wählen – die fehlende Menge ist schon eingetragen –, **Preis prüfen** fragt das Auktionshaus nach dem echten Gesamtpreis, **Kaufen** zeigt den Gesamtpreis noch einmal und fragt, ob du sicher bist – dann wird genau das gekauft. Optional **Kaufen per Klick**: ein Klick auf die Zeile prüft den Preis, ein zweiter kauft. Eine Warnung erscheint, wenn der Preis weit über dem üblichen liegt, und eigene Angebote werden nie gekauft.

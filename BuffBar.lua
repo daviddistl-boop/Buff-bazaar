@@ -35,7 +35,7 @@ local function AuraText(index)
     local parts = {}
     for i = 2, #data.lines do
         local t = data.lines[i].leftText
-        if t and t ~= "" then parts[#parts + 1] = t end
+        if t and t ~= "" then parts[#parts + 1] = ns.PlainText and ns.PlainText(t) or t end
     end
     return table.concat(parts, " ")
 end
@@ -160,12 +160,15 @@ function ns.BarPlan(bag, active, weapon, opts)
     local best = {}
     for id, count in pairs(bag) do
         local eff = ns.Effect(id) -- Buff-Essen erkennt Effects.lua (Art "food", Wirkung "food/...")
+        if eff and ns.ClassAllowed and not ns.ClassAllowed(eff) then eff = nil end
         local d = ns.ItemData(id)
         local row = eff and RowOf(eff.type)
         if row and d and rows[row] ~= false and count > 0 and (d.minLevel or 0) <= level
             and (eff.amount or 0) > 0 and eff.kind ~= "other" then
             local ok = true
             if row ~= "food" and relevant and not ns.S.showAll and not ns.IsRelevant(eff.kind, relevant, class) then ok = false end
+            -- Waffenoel/-stein und Essen: nur der Schwerpunkt des Charakters (wenn einer gewaehlt ist)
+            if ns.OffFocus and ns.OffFocus(eff.kind) then ok = false end
             if ok then
                 local key = row .. ":" .. eff.kind
                 local cur = best[key]
