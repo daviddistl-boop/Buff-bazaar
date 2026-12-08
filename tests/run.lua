@@ -920,6 +920,12 @@ do
     local wbag = { [991006] = 2 }
     local wp = ns.BarPlan(wbag, {}, { active = true, left = 1200, amount = 8 }, { level = 60 })
     eq("bar: weapon already sharpened", Ids(wp.weapon), "")
+    -- Staerke der aktiven Verzauberung nicht lesbar (z. B. Oel) -> trotzdem nichts zeigen
+    wp = ns.BarPlan(wbag, {}, { active = true, left = 1200, amount = 0 }, { level = 60 })
+    eq("bar: weapon enchanted, strength unknown", Ids(wp.weapon), "")
+    -- laeuft gleich aus -> wieder zeigen
+    wp = ns.BarPlan(wbag, {}, { active = true, left = 30, amount = 8 }, { level = 60 })
+    eq("bar: weapon enchant expiring", Ids(wp.weapon), "991006")
     wp = ns.BarPlan(wbag, {}, { active = false }, { level = 60 })
     eq("bar: weapon free", Ids(wp.weapon), "991006")
     -- Leiste aufbauen (ohne Fehler) und Slash-Befehl

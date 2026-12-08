@@ -12,7 +12,7 @@ local ROW_LABEL = {
     elixir = L["Elixirs"], scroll = L["Scrolls"], food = L["Food"], weapon = L["Weapon"],
 }
 local MAIN_HAND = 16
-local BTN, GAP, LABEL_W, PAD = 30, 4, 62, 6
+local BTN, GAP, ROW_GAP, LABEL_W, PAD = 32, 5, 6, 70, 8
 
 local function B() return ns.S and ns.S.bar end
 
@@ -176,7 +176,7 @@ function ns.BarPlan(bag, active, weapon, opts)
                 local cur = best[key]
                 -- je Wirkung nur der staerkste; bei Gleichstand der, von dem du mehr hast
                 if not cur or eff.amount > cur.eff.amount or (eff.amount == cur.eff.amount and count > cur.count) then
-                    best[key] = { id = id, count = count, eff = eff, row = row, icon = d.icon, name = d.name }
+                    best[key] = { id = id, count = count, eff = eff, row = row, icon = d.icon, name = d.name, quality = d.quality }
                 end
             end
         end
@@ -189,7 +189,9 @@ function ns.BarPlan(bag, active, weapon, opts)
         if b.row == "food" then
             if active.wellFed and active.wellFed > rebuff then show = false end
         elseif b.row == "weapon" then
-            if weapon and weapon.active and (weapon.left or 0) > rebuff and b.eff.amount <= (weapon.amount or 0) then
+            -- die Waffenhand traegt nur eine Verzauberung: solange eine wirkt (und nicht gleich auslaeuft),
+            -- braucht es keinen Stein und kein Oel – egal welche Art und ob ihre Staerke lesbar ist
+            if weapon and weapon.active and (weapon.left or 0) > rebuff then
                 show = false
             end
         else
@@ -209,7 +211,9 @@ end
 local function BagCounts()
     local bag = {}
     if ns.BagItems then
-        ns.BagItems(function(id) if not bag[id] then bag[id] = (GetItemCount and GetItemCount(id)) or 1 end end)
+        -- neuere Clients haben nur noch C_Item.GetItemCount
+        local count = (C_Item and C_Item.GetItemCount) or GetItemCount
+        ns.BagItems(function(id) if not bag[id] then bag[id] = (count and count(id)) or 1 end end)
     end
     return bag
 end
@@ -272,14 +276,24 @@ local function Button(i)
     b = CreateFrame("Button", "BuffBazaarBarButton" .. i, bar, "SecureActionButtonTemplate")
     b:SetSize(BTN, BTN)
     b:RegisterForClicks("AnyUp", "AnyDown")
-    b.icon = b:CreateTexture(nil, "ARTWORK")
+    -- aussehen wie ein Gegenstand in der Tasche: Symbol, Taschenplatz-Rahmen, Qualitaetsrand, Klick- und
+    -- Hover-Effekt aus den Blizzard-Texturen
+    b.icon = b:CreateTexture(nil, "BORDER")
     b.icon:SetAllPoints()
-    b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
-    local hl = b:CreateTexture(nil, "HIGHLIGHT")
-    hl:SetAllPoints()
-    hl:SetColorTexture(1, 1, 1, 0.2)
+    local normal = b:CreateTexture(nil, "ARTWORK")
+    normal:SetTexture("Interface\\Buttons\\UI-Quickslot2")
+    normal:SetSize(BTN * 64 / 37, BTN * 64 / 37)
+    normal:SetPoint("CENTER", 0, -1)
+    b:SetNormalTexture(normal)
+    b.border = b:CreateTexture(nil, "OVERLAY")
+    b.border:SetTexture("Interface\\Common\\WhiteIconFrame")
+    b.border:SetAllPoints()
+    b.border:Hide()
+    b:SetPushedTexture("Interface\\Buttons\\UI-Quickslot-Depress")
+    b:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
     b.count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
-    b.count:SetPoint("BOTTOMRIGHT", -1, 2)
+    b.count:SetJustifyH("RIGHT")
+    b.count:SetPoint("BOTTOMRIGHT", -3, 2)
     b.cd = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
     b.cd:SetAllPoints()
     b:SetScript("OnEnter", ButtonTooltip)
@@ -350,12 +364,20 @@ function ns.UpdateBuffBar()
                 b:SetAttribute("item", "item:" .. e.id)
                 b:SetAttribute("target-slot", r == "weapon" and MAIN_HAND or nil)
                 b.icon:SetTexture(e.icon or 134400)
+                local q = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[e.quality or 1]
+                -- wie in der Tasche: farbiger Rand erst ab "selten" (gruen)
+                if q and (e.quality or 1) > 1 then
+                    b.border:SetVertexColor(q.r, q.g, q.b)
+                    b.border:Show()
+                else
+                    b.border:Hide()
+                end
                 b.count:SetText(e.count > 1 and e.count or "")
                 b:Show()
                 x = x + BTN + GAP
             end
             width = math.max(width, x - GAP + PAD)
-            y = y - BTN - GAP
+            y = y - BTN - ROW_GAP
         end
     end
     for i = n + 1, #buttons do buttons[i]:Hide() buttons[i].itemID = nil end
@@ -369,11 +391,24 @@ function ns.UpdateBuffBar()
         bar:SetSize(math.max(160, (bar.hint:GetStringWidth() or 140) + 20), 26)
     else
         bar.hint:Hide()
-        bar:SetSize(width, -y - GAP + PAD)
+        bar:SetSize(width, -y - ROW_GAP + PAD + 2)
     end
     bar.unlockMark:SetShown(not cfg.locked)
     SetVisibility(true)
     UpdateCooldowns()
+end
+
+-- waagrechter Verlauf in Gold von Deckkraft a1 nach a2 (neue und alte Client-API, sonst einfarbig)
+local function GoldFade(tex, a1, a2)
+    local r, g, b = 0.95, 0.75, 0.2
+    tex:SetColorTexture(1, 1, 1, 1)
+    if CreateColor and pcall(tex.SetGradient, tex, "HORIZONTAL", CreateColor(r, g, b, a1), CreateColor(r, g, b, a2)) then
+        return
+    end
+    if tex.SetGradientAlpha and pcall(tex.SetGradientAlpha, tex, "HORIZONTAL", r, g, b, a1, r, g, b, a2) then
+        return
+    end
+    tex:SetColorTexture(r, g, b, math.max(a1, a2) * 0.7)
 end
 
 function ns.CreateBuffBar()
@@ -394,12 +429,18 @@ function ns.CreateBuffBar()
     end)
     local bg = bar:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints()
-    bg:SetColorTexture(0.08, 0.06, 0.04, 0.72)
-    local line = bar:CreateTexture(nil, "BORDER")
-    line:SetPoint("BOTTOMLEFT", 4, 1)
-    line:SetPoint("BOTTOMRIGHT", -4, 1)
-    line:SetHeight(1)
-    line:SetColorTexture(0.85, 0.65, 0.1, 0.8)
+    bg:SetColorTexture(0.06, 0.05, 0.04, 0.45)
+    -- goldene Linie unten, die zu den Raendern hin ausblendet
+    local left = bar:CreateTexture(nil, "BORDER")
+    left:SetPoint("BOTTOMLEFT", 2, 2)
+    left:SetPoint("BOTTOMRIGHT", bar, "BOTTOM", 0, 2)
+    left:SetHeight(2)
+    GoldFade(left, 0, 1)
+    local right = bar:CreateTexture(nil, "BORDER")
+    right:SetPoint("BOTTOMLEFT", bar, "BOTTOM", 0, 2)
+    right:SetPoint("BOTTOMRIGHT", -2, 2)
+    right:SetHeight(2)
+    GoldFade(right, 1, 0)
     bar.hint = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     bar.hint:SetPoint("CENTER")
     bar.unlockMark = bar:CreateTexture(nil, "OVERLAY")
