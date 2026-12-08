@@ -26,6 +26,14 @@ local function SettingsRows()
         if extra then for k, v in pairs(extra) do row[k] = v end end
         return row
     end
+    local function barRow(label, key)
+        return {
+            type = "toggle", label = label, indent = true,
+            enabled = function() return S().bar.enabled end,
+            get = function() return S().bar.rows[key] ~= false end,
+            set = function(value) S().bar.rows[key] = value and true or false ns.SettingsChanged() end,
+        }
+    end
     local function typeToggle(label, key)
         return {
             type = "toggle", label = label, indent = true,
@@ -92,6 +100,47 @@ local function SettingsRows()
         toggle(L["Buy by clicking"], L["Click a row: check the price. Click it again: buy."], "quickBuy",
             L["Not when the price is more than 50 % above the usual price – then only the Buy button buys."],
             { indent = true, enabled = function() return ns.S.ahTab end }),
+        { type = "heading", text = L["Buff bar"] },
+        { type = "text", text = L["Elixirs, scrolls, food and weapon oils from your bags – one click uses them. An item only shows up when it is stronger than a buff you already have, or when that buff runs out soon. Hidden in combat."] },
+        {
+            type = "toggle", label = L["Show the buff bar"],
+            get = function() return S().bar.enabled end,
+            set = function(value) S().bar.enabled = value and true or false ns.SettingsChanged() end,
+        },
+        {
+            type = "toggle", label = L["Lock position"], indent = true, desc = L["Unlocked: drag the bar to move it, right-click locks it."],
+            enabled = function() return S().bar.enabled end,
+            get = function() return S().bar.locked end,
+            set = function(value) S().bar.locked = value and true or false ns.SettingsChanged() end,
+        },
+        {
+            type = "toggle", label = L["Hide when there is nothing to use"], indent = true,
+            enabled = function() return S().bar.enabled end,
+            get = function() return S().bar.hideEmpty ~= false end,
+            set = function(value) S().bar.hideEmpty = value and true or false ns.SettingsChanged() end,
+        },
+        {
+            type = "slider", label = L["Rebuff when less than"], indent = true,
+            desc = L["Shows an item again when your buff has less time left than this."],
+            min = 0, max = 10, step = 1, format = L["%d min"],
+            enabled = function() return S().bar.enabled end,
+            get = function() return S().bar.rebuff end,
+            set = function(value) S().bar.rebuff = value ns.SettingsChanged() end,
+        },
+        {
+            type = "slider", label = L["Size"], indent = true, min = 50, max = 200, step = 10, format = "%d %%",
+            enabled = function() return S().bar.enabled end,
+            get = function() return math.floor((S().bar.scale or 1) * 100 + 0.5) end,
+            set = function(value) S().bar.scale = value / 100 ns.SettingsChanged() end,
+        },
+        barRow(L["Elixirs"], "elixir"),
+        barRow(L["Scrolls"], "scroll"),
+        barRow(L["Food"], "food"),
+        barRow(L["Weapon oils and stones"], "weapon"),
+        {
+            type = "button", label = L["Bar position"], text = L["Reset"],
+            onClick = function() ns.ResetBuffBarPosition() ns.SettingsChanged() end,
+        },
         { type = "heading", text = L["Prices"] },
         {
             type = "dropdown", label = L["Price source"],

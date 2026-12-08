@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.0 (in Arbeit)
+- New: buff bar. A small bar with the elixirs and flasks, scrolls, food and weapon oils/stones from your bags –
+  one click uses them (oils and stones go on your main hand). An item only shows up when it is stronger than a buff
+  you already have, or when that buff runs out in less than 2 minutes (adjustable). Scrolls are compared with
+  class buffs like Power Word: Fortitude (they don't stack), elixirs only with elixirs. Hidden in combat.
+  Drag to move, right-click to lock; `/bazaar bar` (on/off), `/bazaar bar lock|unlock|reset`.
+
 ## 0.7.0
 - Auction house tab: the right side has two small tabs, "Buy" and "Stock". "Stock" lists every group with what you
   have and a box for how many you want – open until you pick an item, so everyone sees it right away.

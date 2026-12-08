@@ -27,6 +27,12 @@ local DEFAULTS = {
     ahTab         = true,    -- eigener Reiter "Buff Bazaar" im Auktionshaus
     quickBuy      = false,   -- AH-Reiter: Klick auf Zeile prueft den Preis, zweiter Klick kauft
     ahOpenTab     = false,   -- beim Oeffnen des AH gleich diesen Reiter zeigen
+    -- Buff-Leiste: Gegenstaende aus den Taschen zum Anklicken – nur, wenn sie staerker sind als ein aktiver Buff
+    bar = {
+        enabled = true, locked = false, scale = 1, rebuff = 2, -- rebuff: Minuten Restzeit, ab der neu gebufft wird
+        hideEmpty = true, point = false,
+        rows = { elixir = true, scroll = true, food = true, weapon = true },
+    },
     types = { potion = true, elixir = true, flask = true, scroll = true, weapon = true, shield = true, armorkit = true },
 }
 
@@ -196,6 +202,8 @@ local function Candidates()
     BagItems(add)
     return list
 end
+ns.CandidateItems = Candidates
+ns.BagItems = BagItems
 
 ---------------------------------------------------------------------------
 -- Gruppen-Namen
@@ -420,6 +428,7 @@ end
 
 function ns.SettingsChanged()
     ns.RequestRefresh()
+    if ns.QueueBuffBar then ns.QueueBuffBar() end
     local api = ns.OFA()
     if api and ns.settingsRegistered and type(api.RefreshPanel) == "function" then
         pcall(api.RefreshPanel, "buffbazaar_settings")
@@ -500,6 +509,14 @@ SlashCmdList.BUFFBAZAAR = function(msg)
         ns.S.showAll = not ns.S.showAll
         ns.Print(ns.S.showAll and L["Showing everything."] or L["Showing only what helps your class."])
         ns.SettingsChanged()
+    elseif cmd == "bar" or cmd == "leiste" then
+        local b = ns.S.bar
+        if rest == "lock" then b.locked = true
+        elseif rest == "unlock" then b.locked = false
+        elseif rest == "reset" then ns.ResetBuffBarPosition() b.locked = false
+        else b.enabled = not b.enabled end
+        ns.Print(L["Buff bar"] .. ": " .. (b.enabled and (b.locked and L["on, locked"] or L["on, unlocked – drag to move"]) or L["off"]))
+        if ns.UpdateBuffBar then ns.UpdateBuffBar() end
     elseif cmd == "debug" then
         ns.debugAH = not ns.debugAH
         ns.Print(ns.debugAH and "Debug: AH-Ereignisse werden im Chat gezeigt (/bazaar debug = aus)." or "Debug aus.")
@@ -509,6 +526,7 @@ SlashCmdList.BUFFBAZAAR = function(msg)
         ns.Print("/bazaar scan – " .. L["scan the auction house (it must be open)"])
         ns.Print("/bazaar all – " .. L["show everything / only what helps your class"])
         ns.Print("/bazaar check <item> – " .. L["how Buff Bazaar reads an item"])
+        ns.Print("/bazaar bar [lock|unlock|reset] – " .. L["buff bar on/off, lock, reset position"])
     else
         ns.Open()
     end

@@ -43,6 +43,13 @@ Commodities can be bought in any quantity; single auctions (and the old auction 
 always the cheapest per item, never your own. Purchases arrive by mail.
 Turn the tab off or let it open first in the settings.
 
+## Buff bar
+A small bar with the elixirs, flasks, scrolls, food and weapon oils/stones from your bags. Click to use.
+An item only shows up when it is **stronger than a buff you already have** (or that buff runs out soon):
+scrolls are compared with scrolls and class buffs (they don't stack), elixirs with elixirs, flasks with flasks,
+food with "Well Fed", oils and stones with what is on your main hand. Hidden in combat (Blizzard doesn't allow
+changes to click buttons there). Drag to move, right-click to lock. `/bazaar bar [lock|unlock|reset]`.
+
 ## Prices
 Like OneForAll's Cheap Upgrades:
 1. **Own scan** – open the auction house and press **Scan AH** (or `/bazaar scan`).

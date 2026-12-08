@@ -1,0 +1,469 @@
+-- Buff Bazaar – Buff-Leiste
+-- Eine kleine, verschiebbare Leiste mit den Elixieren, Rollen, Speisen und Waffen-Verstaerkungen aus deinen
+-- Taschen. Ein Klick benutzt den Gegenstand. Gezeigt wird ein Gegenstand nur, wenn er staerker ist als ein
+-- Buff, den du schon hast (oder wenn dieser gleich auslaeuft). Im Kampf ist die Leiste ausgeblendet
+-- (Blizzard erlaubt dort keine Aenderungen an Klick-Knoepfen) und wird danach aktualisiert.
+
+local ADDON, ns = ...
+local L = ns.L
+
+local ROWS = { "elixir", "scroll", "food", "weapon" }
+local ROW_LABEL = {
+    elixir = L["Elixirs"], scroll = L["Scrolls"], food = L["Food"], weapon = L["Weapon"],
+}
+local MAIN_HAND = 16
+local BTN, GAP, LABEL_W, PAD = 30, 4, 62, 6
+
+local function B() return ns.S and ns.S.bar end
+
+---------------------------------------------------------------------------
+-- Was ist gerade aktiv?
+---------------------------------------------------------------------------
+local WELL_FED = { "well fed", "satt", "gesättigt", "wohlgenährt" }
+
+local function HasWord(low, words)
+    for _, w in ipairs(words) do if low:find(w, 1, true) then return true end end
+    return false
+end
+
+local function Now() return (GetTime and GetTime()) or 0 end
+
+local function AuraText(index)
+    if not (C_TooltipInfo and C_TooltipInfo.GetUnitBuff) then return nil end
+    local ok, data = pcall(C_TooltipInfo.GetUnitBuff, "player", index, "HELPFUL")
+    if not ok or not data or not data.lines then return nil end
+    local parts = {}
+    for i = 2, #data.lines do
+        local t = data.lines[i].leftText
+        if t and t ~= "" then parts[#parts + 1] = t end
+    end
+    return table.concat(parts, " ")
+end
+
+-- alle hilfreichen Auren des Spielers: { name, spellId, left (Sekunden oder nil = unbegrenzt), text }
+function ns.PlayerAuras()
+    local out = {}
+    for i = 1, 40 do
+        local name, spellId, expires
+        if C_UnitAuras and C_UnitAuras.GetAuraDataByIndex then
+            local a = C_UnitAuras.GetAuraDataByIndex("player", i, "HELPFUL")
+            if not a then break end
+            name, spellId, expires = a.name, a.spellId, a.expirationTime
+        elseif UnitBuff then
+            local n, _, _, _, _, exp, _, _, _, sid = UnitBuff("player", i)
+            if not n then break end
+            name, spellId, expires = n, sid, exp
+        else
+            break
+        end
+        out[#out + 1] = {
+            index = i, name = name, spellId = spellId,
+            left = (expires and expires > 0) and (expires - Now()) or nil,
+        }
+    end
+    return out
+end
+
+local function ItemSpell(id)
+    local f = (C_Item and C_Item.GetItemSpell) or GetItemSpell
+    if not f then return nil end
+    local ok, name, spellID = pcall(f, id)
+    if ok then return name, spellID end
+end
+
+-- Auren auswerten: welche Wirkung (kind), wie stark, woher (scroll/elixir/flask/other), wie lange noch.
+-- 1. Aura gehoert zu einem bekannten Gegenstand (gleicher Zauber) -> dessen Wirkung
+-- 2. sonst: Beschreibung der Aura lesen ("Ausdauer um 54 erhöht.") -> Quelle "other" (z. B. Klassen-Buff)
+function ns.ActiveBuffs(auras, items)
+    local bySpell, byName = {}, {}
+    for _, id in ipairs(items or {}) do
+        local eff = ns.Effect(id)
+        if eff then
+            local sname, sid = ItemSpell(id)
+            if sid then bySpell[sid] = eff end
+            if sname then byName[sname] = eff end
+        end
+    end
+    local active = { wellFed = nil }
+    for _, a in ipairs(auras) do
+        local low = (a.name or ""):lower()
+        if HasWord(low, WELL_FED) then
+            active.wellFed = math.max(active.wellFed or 0, a.left or math.huge)
+        end
+        local eff = (a.spellId and bySpell[a.spellId]) or byName[a.name or ""]
+        local kind, amount, src
+        if eff then
+            kind, amount, src = eff.kind, eff.amount, eff.type
+        else
+            local text = a.text or AuraText(a.index)
+            if text then kind, amount = ns.ParseEffect(text) end
+            src = "other"
+        end
+        if kind and kind ~= "other" and amount and amount > 0 then
+            active[#active + 1] = { kind = kind, amount = amount, src = src, left = a.left, name = a.name }
+        end
+    end
+    return active
+end
+
+-- Wirkt eine aktive Aura dieser Quelle zusammen mit einem Gegenstand dieser Art – oder ersetzt sie ihn?
+-- Rollen ersetzen Rollen und Klassen-Buffs (Seelenstärke, Arkane Intelligenz …), Elixiere ersetzen Elixiere,
+-- Fläschchen Fläschchen. Unterschiedliche Quellen addieren sich.
+local function Blocks(src, itype)
+    if src == itype then return true end
+    return src == "other" and itype == "scroll"
+end
+
+-- staerkste aktive (nicht gleich auslaufende) Wirkung, die einen Gegenstand dieser Art ersetzt
+local function ActiveAmount(active, kind, itype, rebuffSec)
+    local best = 0
+    for _, a in ipairs(active) do
+        if a.kind == kind and Blocks(a.src, itype) and (not a.left or a.left > rebuffSec) then
+            if a.amount > best then best = a.amount end
+        end
+    end
+    return best
+end
+
+---------------------------------------------------------------------------
+-- Plan: welche Knoepfe in welcher Zeile?
+---------------------------------------------------------------------------
+local function FoodInfo(id)
+    local d = ns.ItemData(id)
+    if not d or d.classID ~= 0 or d.subClassID ~= 5 then return nil end
+    local lines = ns.TooltipLines(id)
+    local text = table.concat(lines, " ")
+    local low = text:lower()
+    local pos
+    for _, w in ipairs(WELL_FED) do
+        local p = low:find(w, 1, true)
+        if p and (not pos or p < pos) then pos = p end
+    end
+    if not pos then return nil end
+    -- nur der Teil nach "satt"/"well fed" zaehlt (davor steht die Heilung beim Essen)
+    local kind, amount, show = ns.ParseEffect(text:sub(pos))
+    return { type = "food", kind = "food/" .. (kind or "other"), amount = amount or 0, show = show or "", text = text }
+end
+
+local function RowOf(itype)
+    if itype == "elixir" or itype == "flask" then return "elixir" end
+    if itype == "scroll" then return "scroll" end
+    if itype == "weapon" then return "weapon" end
+    if itype == "food" then return "food" end
+end
+
+-- bag: { [itemID] = Anzahl }; active: ns.ActiveBuffs(); weapon: { active = bool, left = Sek., amount = Zahl }
+-- Ergebnis: { elixir = { {id, count, eff, icon, name}, … }, scroll = …, food = …, weapon = … }
+function ns.BarPlan(bag, active, weapon, opts)
+    opts = opts or {}
+    local bar = B() or {}
+    local rows = bar.rows or {}
+    local rebuff = (bar.rebuff or 2) * 60
+    local level = opts.level or (UnitLevel and UnitLevel("player")) or 1
+    local _, class = UnitClass and UnitClass("player")
+    local relevant = ns.RelevantKinds and ns.RelevantKinds(class)
+    local best = {}
+    for id, count in pairs(bag) do
+        local eff = ns.Effect(id) or FoodInfo(id)
+        local d = ns.ItemData(id)
+        local row = eff and RowOf(eff.type)
+        if row and d and rows[row] ~= false and count > 0 and (d.minLevel or 0) <= level
+            and (eff.amount or 0) > 0 and eff.kind ~= "other" then
+            local ok = true
+            if row ~= "food" and relevant and not ns.S.showAll and not ns.IsRelevant(eff.kind, relevant, class) then ok = false end
+            if ok then
+                local key = row .. ":" .. eff.kind
+                local cur = best[key]
+                -- je Wirkung nur der staerkste; bei Gleichstand der, von dem du mehr hast
+                if not cur or eff.amount > cur.eff.amount or (eff.amount == cur.eff.amount and count > cur.count) then
+                    best[key] = { id = id, count = count, eff = eff, row = row, icon = d.icon, name = d.name }
+                end
+            end
+        end
+    end
+
+    local plan = {}
+    for _, r in ipairs(ROWS) do plan[r] = {} end
+    for _, b in pairs(best) do
+        local show = true
+        if b.row == "food" then
+            if active.wellFed and active.wellFed > rebuff then show = false end
+        elseif b.row == "weapon" then
+            if weapon and weapon.active and (weapon.left or 0) > rebuff and b.eff.amount <= (weapon.amount or 0) then
+                show = false
+            end
+        else
+            if b.eff.amount <= ActiveAmount(active, b.eff.kind, b.eff.type, rebuff) then show = false end
+        end
+        if show then table.insert(plan[b.row], b) end
+    end
+    for _, r in ipairs(ROWS) do
+        table.sort(plan[r], function(a, b)
+            if a.eff.kind ~= b.eff.kind then return a.eff.kind < b.eff.kind end
+            return a.id < b.id
+        end)
+    end
+    return plan
+end
+
+local function BagCounts()
+    local bag = {}
+    if ns.BagItems then
+        ns.BagItems(function(id) if not bag[id] then bag[id] = (GetItemCount and GetItemCount(id)) or 1 end end)
+    end
+    return bag
+end
+
+local function WeaponState()
+    if not GetWeaponEnchantInfo then return { active = false } end
+    local hasMain, mainExp = GetWeaponEnchantInfo()
+    if not hasMain then return { active = false } end
+    local amount = 0
+    local applied = ns.Applied and ns.Applied()
+    for _, w in ipairs(applied and applied.weapon or {}) do
+        if w.slot == MAIN_HAND and w.text then amount = tonumber(w.text:match("%+%s*(%d+)")) or 0 end
+    end
+    return { active = true, left = (mainExp or 0) / 1000, amount = amount }
+end
+
+function ns.CurrentBarPlan()
+    local bag = BagCounts()
+    local items = {}
+    for id in pairs(bag) do items[#items + 1] = id end
+    for _, id in ipairs(ns.KNOWN_ITEMS or {}) do items[#items + 1] = id end
+    return ns.BarPlan(bag, ns.ActiveBuffs(ns.PlayerAuras(), items), WeaponState())
+end
+
+---------------------------------------------------------------------------
+-- Leiste
+---------------------------------------------------------------------------
+local bar, buttons, labels = nil, {}, {}
+local pending = false
+
+local function InCombat() return InCombatLockdown and InCombatLockdown() end
+
+local function SavePosition()
+    local p, _, rp, x, y = bar:GetPoint()
+    B().point = { p or "CENTER", rp or "CENTER", x or 0, y or 0 }
+end
+
+local function PlacePosition()
+    bar:ClearAllPoints()
+    local pt = B().point
+    if type(pt) == "table" then
+        bar:SetPoint(pt[1], UIParent, pt[2], pt[3], pt[4])
+    else
+        bar:SetPoint("CENTER", UIParent, "CENTER", 0, -180)
+    end
+end
+
+local function ButtonTooltip(self)
+    if not self.itemID then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    if GameTooltip.SetItemByID then GameTooltip:SetItemByID(self.itemID) else GameTooltip:SetHyperlink("item:" .. self.itemID) end
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddLine(self.row == "weapon" and L["Click: apply to your main hand"] or L["Click: use"], .5, .8, 1)
+    GameTooltip:Show()
+end
+
+local function Button(i)
+    local b = buttons[i]
+    if b then return b end
+    b = CreateFrame("Button", "BuffBazaarBarButton" .. i, bar, "SecureActionButtonTemplate")
+    b:SetSize(BTN, BTN)
+    b:RegisterForClicks("AnyUp", "AnyDown")
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetAllPoints()
+    b.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints()
+    hl:SetColorTexture(1, 1, 1, 0.2)
+    b.count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+    b.count:SetPoint("BOTTOMRIGHT", -1, 2)
+    b.cd = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate")
+    b.cd:SetAllPoints()
+    b:SetScript("OnEnter", ButtonTooltip)
+    b:SetScript("OnLeave", GameTooltip_Hide)
+    buttons[i] = b
+    return b
+end
+
+local function Label(i)
+    local fs = labels[i]
+    if fs then return fs end
+    fs = bar:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    fs:SetJustifyH("LEFT")
+    fs:SetWidth(LABEL_W)
+    labels[i] = fs
+    return fs
+end
+
+local function UpdateCooldowns()
+    if not bar then return end
+    local f = (C_Container and C_Container.GetItemCooldown) or GetItemCooldown
+    for _, b in ipairs(buttons) do
+        if b:IsShown() and b.itemID and f and b.cd.SetCooldown then
+            local start, dur = f(b.itemID)
+            if start and dur and dur > 1.5 then b.cd:SetCooldown(start, dur) else b.cd:SetCooldown(0, 0) end
+        end
+    end
+end
+
+local function SetVisibility(show)
+    -- im Kampf ausblenden: per Zustandstreiber (das darf eine Leiste mit Klick-Knoepfen auch im Kampf)
+    if show then
+        if RegisterStateDriver then RegisterStateDriver(bar, "visibility", "[combat] hide; show") else bar:Show() end
+    else
+        if UnregisterStateDriver then UnregisterStateDriver(bar, "visibility") end
+        bar:Hide()
+    end
+end
+
+function ns.UpdateBuffBar()
+    if not bar or not B() then return end
+    if InCombat() then pending = true return end
+    pending = false
+    local cfg = B()
+    bar:SetScale(math.max(0.5, math.min(2, cfg.scale or 1)))
+    bar:EnableMouse(not cfg.locked)
+    if not cfg.enabled then SetVisibility(false) return end
+
+    local plan = ns.CurrentBarPlan()
+    local n, li, y, width = 0, 0, -PAD, 0
+    for _, r in ipairs(ROWS) do
+        local list = plan[r]
+        if #list > 0 then
+            li = li + 1
+            local fs = Label(li)
+            fs:ClearAllPoints()
+            fs:SetPoint("LEFT", bar, "TOPLEFT", PAD + 2, y - BTN / 2)
+            fs:SetText(ROW_LABEL[r])
+            fs:Show()
+            local x = PAD + LABEL_W
+            for _, e in ipairs(list) do
+                n = n + 1
+                local b = Button(n)
+                b:ClearAllPoints()
+                b:SetPoint("TOPLEFT", bar, "TOPLEFT", x, y)
+                b.itemID, b.row = e.id, r
+                b:SetAttribute("type", "item")
+                b:SetAttribute("item", "item:" .. e.id)
+                b:SetAttribute("target-slot", r == "weapon" and MAIN_HAND or nil)
+                b.icon:SetTexture(e.icon or 134400)
+                b.count:SetText(e.count > 1 and e.count or "")
+                b:Show()
+                x = x + BTN + GAP
+            end
+            width = math.max(width, x - GAP + PAD)
+            y = y - BTN - GAP
+        end
+    end
+    for i = n + 1, #buttons do buttons[i]:Hide() buttons[i].itemID = nil end
+    for i = li + 1, #labels do labels[i]:Hide() end
+
+    if n == 0 then
+        if cfg.locked and cfg.hideEmpty ~= false then SetVisibility(false) return end
+        -- leer, aber entsperrt: Platzhalter zum Verschieben
+        bar.hint:SetText(L["Buff bar – drag to move"])
+        bar.hint:Show()
+        bar:SetSize(math.max(160, (bar.hint:GetStringWidth() or 140) + 20), 26)
+    else
+        bar.hint:Hide()
+        bar:SetSize(width, -y - GAP + PAD)
+    end
+    bar.unlockMark:SetShown(not cfg.locked)
+    SetVisibility(true)
+    UpdateCooldowns()
+end
+
+function ns.CreateBuffBar()
+    if bar then return bar end
+    bar = CreateFrame("Frame", "BuffBazaarBar", UIParent, "SecureHandlerStateTemplate")
+    bar:SetFrameStrata("MEDIUM")
+    bar:SetClampedToScreen(true)
+    bar:SetMovable(true)
+    bar:RegisterForDrag("LeftButton")
+    bar:SetScript("OnDragStart", function(self) if not B().locked then self:StartMoving() end end)
+    bar:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() SavePosition() end)
+    bar:SetScript("OnMouseUp", function(_, button)
+        if button == "RightButton" then
+            B().locked = true
+            ns.Print(L["Buff bar locked. Unlock it in the settings or with /bazaar bar unlock."])
+            ns.UpdateBuffBar()
+        end
+    end)
+    local bg = bar:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints()
+    bg:SetColorTexture(0.08, 0.06, 0.04, 0.72)
+    local line = bar:CreateTexture(nil, "BORDER")
+    line:SetPoint("BOTTOMLEFT", 4, 1)
+    line:SetPoint("BOTTOMRIGHT", -4, 1)
+    line:SetHeight(1)
+    line:SetColorTexture(0.85, 0.65, 0.1, 0.8)
+    bar.hint = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    bar.hint:SetPoint("CENTER")
+    bar.unlockMark = bar:CreateTexture(nil, "OVERLAY")
+    bar.unlockMark:SetPoint("TOPLEFT", -1, 1)
+    bar.unlockMark:SetPoint("BOTTOMRIGHT", 1, -1)
+    bar.unlockMark:SetColorTexture(0.3, 0.6, 1, 0.12)
+    bar:SetScript("OnEnter", function(self)
+        if B().locked then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine("Buff Bazaar – " .. L["Buff bar"])
+        GameTooltip:AddLine(L["Drag: move – right-click: lock"], 1, 1, 1)
+        GameTooltip:Show()
+    end)
+    bar:SetScript("OnLeave", GameTooltip_Hide)
+    PlacePosition()
+    bar:Hide()
+    return bar
+end
+
+function ns.ResetBuffBarPosition()
+    if InCombat() then return end
+    B().point = false
+    if bar then PlacePosition() end
+end
+
+---------------------------------------------------------------------------
+-- Ereignisse
+---------------------------------------------------------------------------
+local ev = CreateFrame("Frame")
+local queued = false
+local function Queue()
+    if queued or not bar then return end
+    queued = true
+    C_Timer.After(0.3, function() queued = false ns.UpdateBuffBar() end)
+end
+ns.QueueBuffBar = Queue
+
+ev:RegisterEvent("PLAYER_LOGIN")
+ev:RegisterEvent("PLAYER_ENTERING_WORLD")
+ev:RegisterEvent("BAG_UPDATE_DELAYED")
+ev:RegisterEvent("PLAYER_REGEN_ENABLED")
+ev:RegisterEvent("PLAYER_LEVEL_UP")
+ev:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+pcall(ev.RegisterEvent, ev, "UNIT_AURA")
+pcall(ev.RegisterEvent, ev, "UNIT_INVENTORY_CHANGED")
+pcall(ev.RegisterEvent, ev, "BAG_UPDATE_COOLDOWN")
+ev:SetScript("OnEvent", function(_, event, unit)
+    if event == "PLAYER_LOGIN" then
+        ns.CreateBuffBar()
+        Queue()
+    elseif event == "UNIT_AURA" or event == "UNIT_INVENTORY_CHANGED" then
+        if unit == "player" then Queue() end
+    elseif event == "BAG_UPDATE_COOLDOWN" then
+        UpdateCooldowns()
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        if pending then ns.UpdateBuffBar() else Queue() end
+    else
+        Queue()
+    end
+end)
+
+-- Restzeiten laufen ab, ohne dass ein Ereignis kommt: alle 10 s nachsehen
+local tick = 0
+ev:SetScript("OnUpdate", function(_, dt)
+    tick = tick + (dt or 0)
+    if tick >= 10 then tick = 0 Queue() end
+end)

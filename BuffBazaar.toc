@@ -20,4 +20,5 @@ Core.lua
 UI.lua
 Buy.lua
 AuctionTab.lua
+BuffBar.lua
 Plugin.lua

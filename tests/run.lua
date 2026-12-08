@@ -875,6 +875,62 @@ do
     ns.BuyCancel()
 end
 
+-- Buff-Leiste: nur, was staerker ist als ein aktiver Buff
+do
+    ITEMS[991001] = { name = "Scroll of Stamina IV", subClassID = 4, minLevel = 1, tooltip = { "Use: Increases Stamina by 8 for 30 min." } }
+    ITEMS[991002] = { name = "Scroll of Stamina II", subClassID = 4, minLevel = 1, tooltip = { "Use: Increases Stamina by 4 for 30 min." } }
+    ITEMS[991003] = { name = "Elixir of Fortitude", subClassID = 2, minLevel = 1, tooltip = { "Use: Increases Stamina by 5 for 1 hour." } }
+    ITEMS[991004] = { name = "Spiced Wolf Ribs", classID = 0, subClassID = 5, minLevel = 1,
+        tooltip = { "Use: Restores 552 health over 21 sec. If you spend at least 10 seconds eating you will become well fed and gain 8 Stamina and Spirit for 15 min." } }
+    ITEMS[991005] = { name = "Scroll of Intellect IV", subClassID = 4, minLevel = 1, tooltip = { "Use: Increases Intellect by 16 for 30 min." } }
+    ns.S.bar.rows = { elixir = true, scroll = true, food = true, weapon = true }
+    ns.S.bar.rebuff = 2
+    ns.S.showAll = true
+    local bag = { [991001] = 5, [991002] = 3, [991003] = 2, [991004] = 4, [991005] = 5 }
+    local function Plan(auras)
+        local items = { 991001, 991002, 991003, 991005 }
+        return ns.BarPlan(bag, ns.ActiveBuffs(auras, items), { active = false }, { level = 60 })
+    end
+    local function Ids(list) local t = {} for _, e in ipairs(list) do t[#t + 1] = e.id end return table.concat(t, ",") end
+    local p = Plan({})
+    eq("bar: strongest scroll per effect", Ids(p.scroll), "991005,991001")
+    eq("bar: elixir row", Ids(p.elixir), "991003")
+    eq("bar: food row", Ids(p.food), "991004")
+    eq("bar: food kind from well fed part", p.food[1] and p.food[1].eff.kind, "food/stat:sta")
+    -- Klassen-Buff Ausdauer +54 (z. B. Seelenstaerke): Rolle bringt nichts, Elixier wirkt zusaetzlich
+    p = Plan({ { name = "Power Word: Fortitude", text = "Increases Stamina by 54.", left = 1500 } })
+    eq("bar: class buff hides weaker scroll", Ids(p.scroll), "991005")
+    eq("bar: elixir stacks with class buff", Ids(p.elixir), "991003")
+    -- schwaecherer Buff aktiv: staerkere Rolle bleibt
+    p = Plan({ { name = "Stamina", text = "Increases Stamina by 4.", left = 1500 } })
+    eq("bar: stronger scroll stays", Ids(p.scroll), "991005,991001")
+    -- gleich starker Buff, laeuft gleich aus (1 Min. < 2 Min.): wieder zeigen
+    p = Plan({ { name = "Stamina", text = "Increases Stamina by 8.", left = 60 } })
+    eq("bar: expiring buff shows again", Ids(p.scroll), "991005,991001")
+    -- satt: kein Essen
+    p = Plan({ { name = "Well Fed", text = "Stamina and Spirit increased by 8.", left = 800 } })
+    eq("bar: well fed hides food", Ids(p.food), "")
+    -- Zeile abgeschaltet
+    ns.S.bar.rows.scroll = false
+    eq("bar: row off", Ids(Plan({}).scroll), "")
+    ns.S.bar.rows.scroll = true
+    -- Waffe: aktives Oel/Stein, gleich stark -> nichts; ausgelaufen -> zeigen
+    ITEMS[991006] = { name = "Dense Sharpening Stone", classID = 0, subClassID = 8, minLevel = 1,
+        tooltip = { "Use: Increase sharp weapon damage by 8 for 30 minutes." } }
+    local wbag = { [991006] = 2 }
+    local wp = ns.BarPlan(wbag, {}, { active = true, left = 1200, amount = 8 }, { level = 60 })
+    eq("bar: weapon already sharpened", Ids(wp.weapon), "")
+    wp = ns.BarPlan(wbag, {}, { active = false }, { level = 60 })
+    eq("bar: weapon free", Ids(wp.weapon), "991006")
+    -- Leiste aufbauen (ohne Fehler) und Slash-Befehl
+    ns.CreateBuffBar()
+    ns.UpdateBuffBar()
+    SlashCmdList.BUFFBAZAAR("bar lock")
+    eq("bar: locked by slash", ns.S.bar.locked, true)
+    SlashCmdList.BUFFBAZAAR("bar unlock")
+    ns.S.showAll = false
+end
+
 -- Slash-Befehle
 SlashCmdList.BUFFBAZAAR("check 13446")
 SlashCmdList.BUFFBAZAAR("check")
