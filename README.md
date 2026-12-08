@@ -47,7 +47,7 @@ Turn the tab off or let it open first in the settings.
 A small bar with the elixirs, flasks, scrolls, food and weapon oils/stones from your bags. Click to use.
 An item only shows up when it is **stronger than a buff you already have** (or that buff runs out soon):
 scrolls are compared with scrolls and class buffs (they don't stack), elixirs with elixirs, flasks with flasks,
-food with "Well Fed", oils and stones with what is on your main hand. Hidden in combat (Blizzard doesn't allow
+food with "Well Fed"; oils and stones disappear while your main hand already has a temporary enchant. Hidden in combat (Blizzard doesn't allow
 changes to click buttons there). Drag to move, right-click to lock. `/bazaar bar [lock|unlock|reset]`.
 
 ## Prices
