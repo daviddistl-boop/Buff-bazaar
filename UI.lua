@@ -636,37 +636,40 @@ end
 ---------------------------------------------------------------------------
 local function PopupEditBox(self) return self.editBox or self.EditBox end
 
-StaticPopupDialogs = StaticPopupDialogs or {}
-StaticPopupDialogs["BUFFBAZAAR_TARGET"] = {
-    text = "%s",
-    button1 = OKAY or "OK",
-    button2 = CANCEL or "Cancel",
-    hasEditBox = true,
-    maxLetters = 4,
-    timeout = 0,
-    whileDead = true,
-    hideOnEscape = true,
-    preferredIndex = 3,
-    OnShow = function(self, data)
-        local eb = PopupEditBox(self)
-        if eb then
-            eb:SetNumeric(true)
-            eb:SetText(data and data.target and tostring(data.target) or "")
-            eb:HighlightText()
-            eb:SetFocus()
-        end
-    end,
-    OnAccept = function(self, data)
-        local eb = PopupEditBox(self)
-        if eb and data then ns.SetTarget(data.kind, eb:GetText()) end
-    end,
-    EditBoxOnEnterPressed = function(self, data)
-        local parent = self:GetParent()
-        if data then ns.SetTarget(data.kind, self:GetText()) end
-        parent:Hide()
-    end,
-    EditBoxOnEscapePressed = function(self) self:GetParent():Hide() end,
-}
+-- nur einen Eintrag in Blizzards Tabelle schreiben, die Tabelle selbst nie neu zuweisen:
+-- "StaticPopupDialogs = ..." verunreinigt (Taint) sie, dann blockiert das Spiel u. a. das Benutzen aus den Taschen
+if StaticPopupDialogs then
+    StaticPopupDialogs["BUFFBAZAAR_TARGET"] = {
+        text = "%s",
+        button1 = OKAY or "OK",
+        button2 = CANCEL or "Cancel",
+        hasEditBox = true,
+        maxLetters = 4,
+        timeout = 0,
+        whileDead = true,
+        hideOnEscape = true,
+        preferredIndex = 3,
+        OnShow = function(self, data)
+            local eb = PopupEditBox(self)
+            if eb then
+                eb:SetNumeric(true)
+                eb:SetText(data and data.target and tostring(data.target) or "")
+                eb:HighlightText()
+                eb:SetFocus()
+            end
+        end,
+        OnAccept = function(self, data)
+            local eb = PopupEditBox(self)
+            if eb and data then ns.SetTarget(data.kind, eb:GetText()) end
+        end,
+        EditBoxOnEnterPressed = function(self, data)
+            local parent = self:GetParent()
+            if data then ns.SetTarget(data.kind, self:GetText()) end
+            parent:Hide()
+        end,
+        EditBoxOnEscapePressed = function(self) self:GetParent():Hide() end,
+    }
+end
 
 function ns.AskTarget(g)
     if not StaticPopup_Show then return end

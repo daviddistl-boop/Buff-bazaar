@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.15.2
+- Fix (important): items in your bags could not be used any more while Buff Bazaar was loaded (moving them still
+  worked). Buff Bazaar replaced Blizzard's dialog table instead of only adding its own dialog to it, which "tainted"
+  it – the game then blocked using items. A test now makes sure no Blizzard table is replaced.
+
 ## 0.15.1
 - New: what a suggestion does for your character, right in Buff Bazaar – in the tooltip of a group, of an item and
   of a row on the "Stock" page, with your totals before and after and the increase in percent: e.g.

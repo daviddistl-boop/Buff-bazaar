@@ -202,7 +202,22 @@ SPELL_STAT1_NAME, SPELL_STAT2_NAME, SPELL_STAT3_NAME, SPELL_STAT4_NAME, SPELL_ST
     "Strength", "Agility", "Stamina", "Intellect", "Spirit"
 ITEM_SPELL_TRIGGER_ONUSE = "Use:"
 ARMOR = "Armor"
-local ns = LoadAddon()
+local ns
+-- Blizzard-Tabellen nie neu zuweisen (Taint: das Spiel blockiert sonst z. B. das Benutzen aus den Taschen)
+local PROTECTED = { "StaticPopupDialogs", "UISpecialFrames", "SlashCmdList", "GameTooltip", "ITEM_QUALITY_COLORS" }
+local realGlobals, reassigned = {}, {}
+for _, k in ipairs(PROTECTED) do realGlobals[k] = rawget(_G, k) rawset(_G, k, nil) end
+setmetatable(_G, {
+    __index = function(_, k) return realGlobals[k] end,
+    __newindex = function(t, k, v)
+        if realGlobals[k] ~= nil then reassigned[#reassigned + 1] = k end
+        rawset(t, k, v)
+    end,
+})
+ns = LoadAddon()
+setmetatable(_G, nil)
+for _, k in ipairs(PROTECTED) do if rawget(_G, k) == nil then rawset(_G, k, realGlobals[k]) end end
+eq("no Blizzard table reassigned: " .. table.concat(reassigned, ", "), #reassigned, 0)
 
 local en = {
     { "Restores 1050 to 1750 health.", "heal", 1400, "1050-1750" },
