@@ -363,6 +363,8 @@ function ns.UpdateBuffBar()
                 b:SetAttribute("type", "item")
                 b:SetAttribute("item", "item:" .. e.id)
                 b:SetAttribute("target-slot", r == "weapon" and MAIN_HAND or nil)
+                -- Rollen wirken sonst auf dein freundliches Ziel: immer dich selbst buffen
+                b:SetAttribute("unit", r ~= "weapon" and "player" or nil)
                 b.icon:SetTexture(e.icon or 134400)
                 local q = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[e.quality or 1]
                 -- wie in der Tasche: farbiger Rand erst ab "selten" (gruen)

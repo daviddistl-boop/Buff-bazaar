@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.9.1
+- Buff bar: scrolls, elixirs and food always go on yourself – even when you have a friendly player targeted
+  (before, a scroll could buff your target instead of you).
+
 ## 0.9.0
 - Buff Bazaar is now a standalone addon. OneForAll is no longer needed – if you use it, the plugin page, settings page
   and info bar element are still there.
