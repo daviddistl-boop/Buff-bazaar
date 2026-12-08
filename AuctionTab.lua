@@ -113,7 +113,11 @@ local function DrawPane()
         local txt = ns.Subst(L["{n}x for {total}"], { n = b.stack, total = ns.Money(b.total) })
             .. "\n|cff999999" .. ns.Subst(L["{unit} each"], { unit = ns.Money(b.unit) }) .. "|r"
         if b.kind == "commodity" and b.serverPrice == false then
-            txt = txt .. "\n|cffffd100" .. L["Price added up from the offers. \"Buy\" asks the auction house for the exact total first – then click \"Buy\" once more."] .. "|r"
+            if ns.S.confirmBuy then
+                txt = txt .. "\n|cffffd100" .. L["Price added up from the offers. \"Buy\" asks the auction house for the exact total and shows it to confirm."] .. "|r"
+            else
+                txt = txt .. "\n|cffffd100" .. L["Price added up from the offers. \"Buy\" asks the auction house for the exact total first – then click \"Buy\" once more."] .. "|r"
+            end
         end
         if b.kind ~= "commodity" and b.stack ~= b.qty then
             txt = txt .. "\n|cff999999" .. L["Sold as a stack – one stack per click."] .. "|r"
@@ -202,16 +206,41 @@ function ns.BuyConfirmText(b, e)
     return table.concat(lines, "\n")
 end
 
--- Kaufen: erst die Abfrage (wenn eingeschaltet), dann ns.BuyConfirm()
+-- Kaufen: Fenster mit dem genauen Preis, "Kaufen" darin kauft (wenn "Vor dem Kauf nachfragen" an ist)
+local pendingAsk -- Gegenstand, fuer den nach dem genauen Preis gleich das Fenster kommen soll
+
+local function ShowAsk(b)
+    StaticPopup_Show("BUFFBAZAAR_CONFIRM_BUY", ns.BuyConfirmText(b, selected), nil, { token = b.token, itemID = b.itemID })
+end
+
 local function BuyAsk()
     local b = ns.buy
     if b.state ~= "confirm" then return end
-    -- Massenware ohne Server-Preis: dieser Klick fragt nur den genauen Preis an, gekauft wird erst danach
-    if b.kind == "commodity" and b.serverPrice == false then ns.BuyConfirm() return end
-    -- "Alles auffuellen": die Einkaufsliste wurde schon bestaetigt – nur bei auffallend hohem Preis noch einmal fragen
-    if ns.restock and ns.restock.active and not ns.BuyOverpriced() then ns.BuyConfirm() return end
     if not ns.S.confirmBuy or not StaticPopup_Show then ns.BuyConfirm() return end
-    StaticPopup_Show("BUFFBAZAAR_CONFIRM_BUY", ns.BuyConfirmText(b, selected), nil, { token = b.token, itemID = b.itemID })
+    -- Massenware ohne genauen Preis: dieser Klick fragt ihn beim Auktionshaus an (muss aus einem Klick kommen);
+    -- sobald er da ist, erscheint das Fenster von selbst – kein zweiter Klick auf "Kaufen" noetig
+    if b.kind == "commodity" and b.serverPrice == false then
+        pendingAsk = b.itemID
+        ns.BuyConfirm()
+        return
+    end
+    ShowAsk(b)
+end
+
+-- nach jeder Aenderung des Kaufs: genauer Preis da -> Fenster zeigen
+local function CheckPendingAsk()
+    local b = ns.buy
+    if not pendingAsk or b.itemID ~= pendingAsk then return end
+    if b.state == "confirm" and b.serverPrice then
+        pendingAsk = nil
+        ShowAsk(b)
+    elseif b.state ~= "pricing" then
+        pendingAsk = nil
+    end
+end
+ns.OnBuyChanged = function()
+    DrawPane()
+    CheckPendingAsk()
 end
 
 ---------------------------------------------------------------------------

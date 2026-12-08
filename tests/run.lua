@@ -887,6 +887,18 @@ do
     eq("confirm: text has total", asked and asked.text:find(ns.Money(ns.buy.total), 1, true) ~= nil, true)
     StaticPopupDialogs.BUFFBAZAAR_CONFIRM_BUY.OnAccept(nil, asked.data)
     eq("confirm: yes buys", #bought, beforeAsk + 1)
+    -- Preis nur aus den Angeboten: "Kaufen" fragt den genauen Preis an, das Fenster kommt dann von selbst
+    asked = nil
+    V.opts.onSelect(need)
+    local b = ns.buy
+    b.state, b.kind, b.serverPrice, b.itemID, b.qty, b.stack = "confirm", "commodity", false, 13446, 5, 5
+    b.total, b.unit = 5 * 25000, 25000
+    local P2 = ns.AuctionPane()
+    P2.main.scripts.OnClick(P2.main)
+    eq("local price: dialog after exact price", asked and asked.name, "BUFFBAZAAR_CONFIRM_BUY")
+    eq("local price: nothing bought yet", #bought, beforeAsk + 1)
+    StaticPopupDialogs.BUFFBAZAAR_CONFIRM_BUY.OnAccept(nil, asked.data)
+    eq("local price: yes buys", #bought, beforeAsk + 2)
     StaticPopup_Show = nil
     -- Text: Vorrat danach voll / es fehlt noch etwas
     local fake = { stack = 5, name = "X", total = 100, unit = 20 }
@@ -1220,28 +1232,34 @@ eq("scale percent", ns.ScaleLine("Increases critical strike chance by 3.7%.", 1.
 eq("scale integer", ns.ScaleLine("Increases armor by 80.", 1.2), "Increases armor by 96.")
 eq("scale german comma", ns.ScaleLine("um 3,7%", 2), "um 7,4%")
 eq("scale no number", ns.ScaleLine("Nothing here", 2), nil)
--- Verbesserung fuer Liste und Vorrat: Intelligenz 39 -> 47, +120 Mana; Ausdauer +10 Leben je Punkt
+-- Verbesserung fuer Liste und Vorrat: Zeilen mit vorher/nachher, Krit aus dem, was Beweglichkeit gerade bringt
 do
-    local savedStat, savedPower = UnitStat, UnitPowerType
-    UnitStat = function(_, i) return 30, (i == 4 and 39 or 50) end
+    local saved = { UnitStat = UnitStat, UnitPowerType = UnitPowerType }
+    UnitStat = function(_, i) return 30, (i == 2 and 40 or i == 4 and 39 or 50) end
     UnitPowerType = function() return 0 end
-    local l = ns.StatGainLines("stat:int", 8)
-    eq("gain: int value", l and l[1], "Intellect 39 → 47 (+21 %)")
-    eq("gain: int mana", l and l[2], "≈ +120 mana")
-    l = ns.StatGainLines("food/stat:sta", 5)
-    eq("gain: food stamina health", l and l[2], "≈ +50 health")
-    eq("gain: warrior str 2 AP", ns.StatGainLines("stat:str", 4)[2], "≈ +8 attack power")
-    eq("gain: not a stat", ns.StatGainLines("sp", 10), nil)
-    -- mit Gesamtwerten: Beweglichkeit 40 -> 55 (+38 %), Ruestung 642 -> 672 (+5 %)
-    UnitStat = function(_, i) return 37, (i == 2 and 40 or 50) end
-    UnitArmor = function() return 642, 642 end
-    l = ns.StatGainLines("stat:agi", 15)
-    eq("gain: agi percent", l and l[1], "Agility 40 → 55 (+38 %)")
-    eq("gain: armor total", l and l[2], "≈ Armor 642 → 672 (+5 %)")
+    UnitPowerMax = function() return 1034 end
+    UnitArmor = function() return 2027, 2027 end
     UnitHealthMax = function() return 1791 end
-    eq("gain: health total", ns.StatGainLines("stat:sta", 5)[2], "≈ Health 1791 → 1841 (+3 %)")
-    UnitArmor, UnitHealthMax = nil, nil
-    UnitStat, UnitPowerType = savedStat, savedPower
+    GetCritChanceFromAgility = function() return 3.7 end   -- 40 Beweglichkeit -> 3.7 %
+    GetCritChance = function() return 8.5 end
+    GetDodgeChance = function() return 6.0 end
+    local function Row(rows, label) for _, r in ipairs(rows or {}) do if r.label == label then return r end end end
+    local rows = ns.StatGains("stat:agi", 15)
+    eq("gain: agi row", rows and ns.StatGainText(Row(rows, "Agility")), "40 » 55   |cff55ff66+38 %|r")
+    eq("gain: armor row", ns.StatGainText(Row(rows, "Armor")), "2027 » 2057   |cff55ff66+1 %|r")
+    eq("gain: crit row", ns.StatGainText(Row(rows, "Critical strike")), "8.5 % » 9.9 %   |cff55ff66+1.4|r")
+    eq("gain: dodge row", Row(rows, "Dodge") ~= nil, true)
+    rows = ns.StatGains("stat:int", 8)
+    eq("gain: int mana", ns.StatGainText(Row(rows, "Mana")), "1034 » 1154   |cff55ff66+12 %|r")
+    rows = ns.StatGains("maxhp", 120)
+    eq("gain: max health", ns.StatGainText(Row(rows, "Health")), "1791 » 1911   |cff55ff66+7 %|r")
+    rows = ns.StatGains("food/stat:sta", 5)
+    eq("gain: food stamina health", ns.StatGainText(Row(rows, "Health")), "1791 » 1841   |cff55ff66+3 %|r")
+    eq("gain: warrior str 2 AP", Row(ns.StatGains("stat:str", 4), "Attack power").plus, 8)
+    eq("gain: unknown kind", ns.StatGains("other", 10), nil)
+    eq("gain: no arrow glyph", ns.StatGainText(Row(rows, "Health")):find("→", 1, true), nil)
+    UnitStat, UnitPowerType = saved.UnitStat, saved.UnitPowerType
+    UnitPowerMax, UnitArmor, UnitHealthMax, GetCritChanceFromAgility, GetCritChance, GetDodgeChance = nil, nil, nil, nil, nil, nil
 end
 
 -- Buff fehlt: kein Elixier, nicht satt, keine Waffe; Rolle nur, wenn eine bessere in der Tasche ist

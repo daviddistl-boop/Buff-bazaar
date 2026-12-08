@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.15.3
+- Improvement tooltips are cleaner: one line per value, name on the left, "before » after" and the gain in green on
+  the right. No more empty boxes (the arrow sign was missing in WoW's font).
+- They now also show critical strike and dodge chance for Agility and spell critical strike for Intellect – worked
+  out from what your Agility/Intellect gives you right now – and work for maximum health, mana, armor, attack power,
+  spell damage, healing and resistances too.
+- Buying: no second click on "Buy" any more. "Buy" asks the auction house for the exact total and then shows a small
+  window with the price – "Buy" there buys. Also during "Restock all" (one window per item).
+
 ## 0.15.2
 - Fix (important): items in your bags could not be used any more while Buff Bazaar was loaded (moving them still
   worked). Buff Bazaar replaced Blizzard's dialog table instead of only adding its own dialog to it, which "tainted"

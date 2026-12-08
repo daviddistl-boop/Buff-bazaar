@@ -2,7 +2,7 @@
 -- Faehrt man im Charakterfenster ueber eine Eigenschaft (Staerke, Beweglichkeit, Ausdauer, Intelligenz,
 -- Willenskraft), haengt Buff Bazaar an den Tooltip an, was der vorgeschlagene Gegenstand bringen wuerde:
 -- neuer Wert und – im gleichen Verhaeltnis hochgerechnet – die Werte, die das Spiel darunter nennt
--- (kritische Trefferchance, Ruestung, Ausweichen, Mana ...). Das ist eine Naeherung, deshalb mit "≈".
+-- (kritische Trefferchance, Ruestung, Ausweichen, Mana ...). Das ist eine Naeherung.
 
 local ADDON, ns = ...
 local L = ns.L
@@ -113,13 +113,13 @@ local function OnShow(tt)
         local e = s.e
         local after = value + (e.amount or 0)
         tt:AddDoubleLine(s.mark .. " " .. e.name .. " |cff55ff66+" .. (e.amount or 0) .. "|r",
-            ns.Subst(L["→ {n}"], { n = after }) .. (e.price and ("  " .. ns.Money(e.price)) or ""), 1, 1, 1, 1, 1, 1)
+            "» " .. after .. (e.price and ("  " .. ns.Money(e.price)) or ""), 1, 1, 1, 1, 1, 1)
         if i == 1 then
             -- abgeleitete Werte nur fuer den ersten Vorschlag, damit der Tooltip kurz bleibt
             local factor = after / value
             for _, t in ipairs(gameLines) do
                 local scaled = ns.ScaleLine(t, factor)
-                if scaled then tt:AddLine("   ≈ " .. scaled, 0.7, 0.7, 0.7, true) end
+                if scaled then tt:AddLine("   " .. scaled, 0.7, 0.7, 0.7, true) end
             end
         end
     end
@@ -133,90 +133,158 @@ if GameTooltip and GameTooltip.HookScript then
 end
 
 ---------------------------------------------------------------------------
--- Verbesserung durch einen Gegenstand (fuer Liste und Vorrat): "Intelligenz 39 → 47", "≈ +120 Mana"
--- Feste Classic-Werte: Ausdauer 10 Leben, Intelligenz 15 Mana, Beweglichkeit 2 Ruestung,
--- Staerke 2 Angriffskraft (Krieger, Paladin, Schamane, Druide), sonst 1
+-- Verbesserung durch einen Gegenstand (fuer Liste und Vorrat), je Zeile Wert vorher und nachher:
+--   Staerke          97 » 106   +9 %
+--   Krit. Treffer  8.5 % » 9.9 %   +1.4
+-- Feste Classic-Werte: Ausdauer 10 Leben, Intelligenz 15 Mana, Beweglichkeit 2 Ruestung, Staerke 2 Angriffskraft
+-- (Krieger, Paladin, Schamane, Druide, sonst 1). Krit und Ausweichen aus dem, was das Spiel fuer deine
+-- Beweglichkeit/Intelligenz gerade nennt. Nur Zeichen, die die WoW-Schrift kennt (kein Pfeil, kein "≈").
 ---------------------------------------------------------------------------
 local STAT_INDEX = { ["stat:str"] = 1, ["stat:agi"] = 2, ["stat:sta"] = 3, ["stat:int"] = 4, ["stat:spi"] = 5 }
 local STR_AP2 = { WARRIOR = true, PALADIN = true, SHAMAN = true, DRUID = true }
 local AGI_AP = { ROGUE = true, HUNTER = true }
+local SCHOOL_INDEX = { holy = 2, fire = 3, nature = 4, frost = 5, shadow = 6, arcane = 7 }
+local RESIST_INDEX = { fire = 2, nature = 3, frost = 4, shadow = 5, arcane = 6 }
+local ARROW = " » "
 
--- "40 → 55 (+38 %)"
-local function Change(from, to)
-    local pct = from > 0 and math.floor((to - from) / from * 100 + 0.5) or nil
-    return from .. " → " .. to .. (pct and (" (+" .. pct .. " %)") or "")
+local function Num(f, ...)
+    if type(f) ~= "function" then return nil end
+    local ok, v = pcall(f, ...)
+    return ok and tonumber(v) or nil
 end
-ns.StatChange = Change
 
--- aktuelle Gesamtwerte des Charakters (nil, wenn das Spiel sie nicht nennt)
-local function Health() return UnitHealthMax and tonumber(UnitHealthMax("player")) end
-local function Mana()
-    if UnitPowerType and UnitPowerType("player") ~= 0 then return nil end
-    return UnitPowerMax and tonumber(UnitPowerMax("player", 0)) or nil
+-- aktuelle Werte des Charakters (nil, wenn das Spiel sie nicht nennt)
+local function StatValue(i)
+    if not UnitStat then return nil end
+    local ok, _, total = pcall(UnitStat, "player", i)
+    return ok and tonumber(total) or nil
 end
+local function Health() return Num(UnitHealthMax, "player") end
+local function UsesMana() return not UnitPowerType or UnitPowerType("player") == 0 end
+local function Mana() if UsesMana() then return Num(UnitPowerMax, "player", 0) end end
 local function Armor()
     if not UnitArmor then return nil end
-    local base, effective = UnitArmor("player")
+    local ok, base, effective = pcall(UnitArmor, "player")
+    if not ok then return nil end
     return tonumber(effective or base)
 end
 local function AttackPower()
     if not UnitAttackPower then return nil end
-    local base, pos, neg = UnitAttackPower("player")
-    if not base then return nil end
-    return (base or 0) + (pos or 0) + (neg or 0)
+    local ok, base, pos, neg = pcall(UnitAttackPower, "player")
+    if not ok or not base then return nil end
+    return base + (pos or 0) + (neg or 0)
+end
+local function SpellDamage(school)
+    if school then return Num(GetSpellBonusDamage, SCHOOL_INDEX[school]) end
+    local best
+    for i = 2, 7 do
+        local v = Num(GetSpellBonusDamage, i)
+        if v and (not best or v > best) then best = v end
+    end
+    return best
+end
+local function SpellCrit()
+    local best
+    for i = 2, 7 do
+        local v = Num(GetSpellCritChance, i)
+        if v and (not best or v > best) then best = v end
+    end
+    return best
+end
+-- Prozent je Punkt, aus dem, was die Eigenschaft gerade bringt
+local function PerPoint(fromStat, statIndex)
+    local v, stat = Num(fromStat, "player"), StatValue(statIndex)
+    if v and stat and stat > 0 then return v / stat end
 end
 
-function ns.StatGainLines(kind, amount)
+-- Zeilen { label, from, plus, pct } – from = jetziger Wert (nil: nur "+plus"), pct = Werte in Prozent
+function ns.StatGains(kind, amount)
     if not kind or not amount or amount <= 0 then return nil end
     local base = kind:match("^%a+/(.+)$") or kind
-    local idx = STAT_INDEX[base]
-    if not idx then return nil end
-    local cur = 0
-    if UnitStat then
-        local _, total = UnitStat("player", idx)
-        cur = tonumber(total) or 0
-    end
     local class
     if UnitClass then class = select(2, UnitClass("player")) end
-    local lines = { ns.GroupLabel(base) .. " " .. Change(cur, cur + amount) }
-    -- Gesamtwert vorher -> nachher, sonst nur der Zuwachs
-    local function total(label, now, plus, plusText)
-        if now and now > 0 then
-            lines[#lines + 1] = "≈ " .. label .. " " .. Change(now, now + plus)
-        else
-            lines[#lines + 1] = "≈ " .. plusText
+    local rows = {}
+    local function row(label, from, plus, pct) rows[#rows + 1] = { label = label, from = from, plus = plus, pct = pct } end
+
+    local idx = STAT_INDEX[base]
+    if idx then
+        row(ns.GroupLabel(base), StatValue(idx), amount)
+        if base == "stat:sta" then
+            row(L["Health"], Health(), amount * 10)
+        elseif base == "stat:int" then
+            if UsesMana() then row(L["Mana"], Mana(), amount * 15) end
+            local per = PerPoint(GetSpellCritChanceFromIntellect, 4)
+            if per then row(L["Spell critical strike"], SpellCrit(), amount * per, true) end
+        elseif base == "stat:str" then
+            row(L["Attack power"], AttackPower(), amount * (STR_AP2[class] and 2 or 1))
+        elseif base == "stat:agi" then
+            local per = PerPoint(GetCritChanceFromAgility, 2)
+            if per then
+                row(L["Critical strike"], Num(GetCritChance), amount * per, true)
+                row(L["Dodge"], Num(GetDodgeChance), amount * per, true)
+            end
+            row(L["Armor"], Armor(), amount * 2)
+            if AGI_AP[class] then row(L["Attack power"], AttackPower(), amount) end
         end
+    elseif base == "stat:all" then
+        for k, i in pairs(STAT_INDEX) do row(ns.GroupLabel(k), StatValue(i), amount) end
+        table.sort(rows, function(a, b) return a.label < b.label end)
+    elseif base == "maxhp" then
+        row(L["Health"], Health(), amount)
+    elseif base == "maxmana" then
+        row(L["Mana"], Mana(), amount)
+    elseif base == "armor" then
+        row(L["Armor"], Armor(), amount)
+    elseif base == "ap" then
+        row(L["Attack power"], AttackPower(), amount)
+    elseif base == "sp" or base:match("^sp:") then
+        local school = base:match("^sp:(%a+)$")
+        row(ns.GroupLabel(base), SpellDamage(school), amount)
+    elseif base == "healing" then
+        row(L["Healing power"], Num(GetSpellBonusHealing), amount)
+    elseif base == "mp5" then
+        row(L["Mana regeneration"], nil, amount)
+    elseif base:match("^resist:") then
+        local school = base:match("^resist:(%a+)$")
+        local i = RESIST_INDEX[school]
+        local cur
+        if i and UnitResistance then
+            local ok, b, total = pcall(UnitResistance, "player", i)
+            if ok then cur = tonumber(total or b) end
+        end
+        row(ns.GroupLabel(base), cur, amount)
+    else
+        return nil
     end
-    if base == "stat:sta" then
-        total(L["Health"], Health(), amount * 10, ns.Subst(L["+{n} health"], { n = amount * 10 }))
-    elseif base == "stat:int" then
-        local mana = Mana()
-        if mana or (UnitPowerType == nil or UnitPowerType("player") == 0) then
-            total(L["Mana"], mana, amount * 15, ns.Subst(L["+{n} mana"], { n = amount * 15 }))
-        end
-        lines[#lines + 1] = "≈ " .. L["more spell critical strike"]
-    elseif base == "stat:str" then
-        local ap = amount * (STR_AP2[class] and 2 or 1)
-        total(L["Attack power"], AttackPower(), ap, ns.Subst(L["+{n} attack power"], { n = ap }))
-    elseif base == "stat:agi" then
-        total(L["Armor"], Armor(), amount * 2, ns.Subst(L["+{n} armor"], { n = amount * 2 }))
-        if AGI_AP[class] then
-            total(L["Attack power"], AttackPower(), amount, ns.Subst(L["+{n} attack power"], { n = amount }))
-        end
-        lines[#lines + 1] = "≈ " .. L["more critical strike and dodge"]
-    elseif base == "stat:spi" then
-        lines[#lines + 1] = "≈ " .. L["faster health and mana regeneration"]
-    end
-    return lines
+    return rows
 end
 
--- in einen Tooltip: "Mit <Gegenstand>:" und die Zeilen von oben
+local function Fmt(v, pct)
+    if pct then return string.format("%.1f %%", v) end
+    return tostring(math.floor(v + 0.5))
+end
+
+-- rechte Spalte: "97 » 106   +9 %" (Prozentwerte: "8.5 % » 9.9 %   +1.4")
+function ns.StatGainText(r)
+    if not r.from then return "|cff55ff66+" .. Fmt(r.plus, r.pct) .. "|r" end
+    local to = r.from + r.plus
+    local gain
+    if r.pct then
+        gain = string.format("+%.1f", r.plus)
+    else
+        gain = r.from > 0 and ("+" .. math.floor(r.plus / r.from * 100 + 0.5) .. " %") or ("+" .. Fmt(r.plus))
+    end
+    return Fmt(r.from, r.pct) .. ARROW .. Fmt(to, r.pct) .. "   |cff55ff66" .. gain .. "|r"
+end
+
+-- in einen Tooltip: "Mit <Gegenstand>:" und je Wert eine Zeile (links Name, rechts vorher » nachher)
 function ns.AddStatGain(tt, kind, e)
     if not e then return end
-    local lines = ns.StatGainLines(kind, e.amount)
-    if not lines then return end
+    local rows = ns.StatGains(kind, e.amount)
+    if not rows or #rows == 0 then return end
     tt:AddLine(ns.Subst(L["With {item}:"], { item = e.name }), .4, .8, 1)
-    for i, l in ipairs(lines) do
-        if i == 1 then tt:AddLine("  " .. l, 1, 1, 1) else tt:AddLine("  " .. l, .7, .7, .7) end
+    for _, r in ipairs(rows) do
+        tt:AddDoubleLine("  " .. r.label, ns.StatGainText(r), .85, .85, .85, 1, 1, 1)
     end
+    tt:AddLine(L["Estimated, if the buff is not active yet."], .5, .5, .5)
 end
