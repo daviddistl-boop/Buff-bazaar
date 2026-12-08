@@ -82,6 +82,8 @@ function ns.SettingsRows()
         },
         toggle(L["Target: one full stack"], L["Groups without their own target amount aim for one full stack (e.g. 20). Set 0 for no target."], "defaultStack"),
         toggle(L["Hide groups that are stocked up"], L["A group with a target amount disappears once you have enough – and comes back when something is missing."], "hideStocked"),
+        toggle(L["Show crafting costs"], L["Open your profession once (e.g. Alchemy, Cooking): items you can craft cheaper are marked."], "showCraft",
+            L["Buff Bazaar remembers the recipes your character knows when you open the profession window, and adds up the reagents (auction house or vendor, whichever is cheaper). A hammer marks items that are cheaper to craft yourself."]),
         toggle(L["Show items without a price"], L["Items nobody sells right now (or not scanned yet)."], "showNoPrice"),
         toggle(L["Show \"Other\""], L["Water breathing, free action, swiftness …"], "showOther"),
         {

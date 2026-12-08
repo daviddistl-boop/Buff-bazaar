@@ -68,7 +68,9 @@ function ns.RestockText(list, total, noPrice)
             lines[#lines + 1] = "|cff999999" .. ns.Subst(L["… and {n} more"], { n = #list - MAX_LINES }) .. "|r"
             break
         end
-        lines[#lines + 1] = ns.Subst("{n}x {item} |cff999999– {est}|r", { n = it.qty, item = it.e.name, est = ns.Money(it.est) })
+        local line = ns.Subst("{n}x {item} |cff999999– {est}|r", { n = it.qty, item = it.e.name, est = ns.Money(it.est) })
+        if it.e.craftCheaper then line = line .. "  |cff66ccff" .. L["(cheaper to craft)"] .. "|r" end
+        lines[#lines + 1] = line
     end
     if noPrice and noPrice > 0 then
         lines[#lines + 1] = "|cff999999" .. ns.Subst(L["{n} groups without a price are left out."], { n = noPrice }) .. "|r"

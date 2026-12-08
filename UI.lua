@@ -44,6 +44,37 @@ local function LastColText(e)
     return PerText(e)
 end
 
+-- Hammer-Symbol: selbst herstellen ist guenstiger
+local CRAFT_ICON = "|TInterface\\Icons\\Trade_BlackSmithing:12|t"
+
+-- Tooltip-Zeilen zum Selbst-Herstellen (Kosten, Ersparnis, Zutaten)
+function ns.AddCraftLines(tt, e)
+    if not e.recipe then return end
+    tt:AddLine(" ")
+    if e.craftCost then
+        local line = L["Craft yourself"] .. ": " .. ns.Money(e.craftCost)
+        if e.price then
+            local diff = e.price - e.craftCost
+            if diff > 0 then
+                line = line .. "  |cff55ff66" .. ns.Subst(L["{n} cheaper"], { n = ns.Money(diff) }) .. "|r"
+            elseif diff < 0 then
+                line = line .. "  |cffff8040" .. ns.Subst(L["{n} more expensive"], { n = ns.Money(-diff) }) .. "|r"
+            end
+        end
+        tt:AddLine(line, .4, .8, 1)
+    else
+        tt:AddLine(L["Craft yourself: some reagents have no price yet – scan the auction house."], .6, .6, .6, true)
+    end
+    for _, r in ipairs(e.recipe.r) do
+        local d = ns.ItemData(r[1])
+        local p = ns.ReagentPrice(r[1])
+        tt:AddDoubleLine("  " .. r[2] .. "x " .. (d and d.name or ("#" .. r[1])), p and ns.Money(p * r[2]) or "–", .8, .8, .8, .8, .8, .8)
+    end
+    if (e.recipe.n or 1) > 1 then
+        tt:AddLine("  " .. ns.Subst(L["makes {n} per craft"], { n = e.recipe.n }), .6, .6, .6)
+    end
+end
+
 local function Age(sec)
     if not sec then return "" end
     if sec < 3600 then return ns.Subst(L["{n} min"], { n = math.max(1, math.floor(sec / 60)) }) end
@@ -149,6 +180,7 @@ local function RowTooltip(row)
     else
         GameTooltip:AddLine(L["No price yet – scan the auction house."], .6, .6, .6)
     end
+    ns.AddCraftLines(GameTooltip, e)
     if e.isBest then GameTooltip:AddLine(L["Best effect you can use right now."], 1, .82, 0) end
     if e.isValue then GameTooltip:AddLine(L["Best value: lowest price per point among the strong ones."], .3, 1, .4, true) end
     if not e.usable then GameTooltip:AddLine(ns.Subst(L["Usable from level {n}."], { n = e.minLevel }), 1, .3, .3) end
@@ -329,6 +361,7 @@ local function FillItemRow(r, e, odd, selected)
     local badge = ""
     if e.isBest then badge = badge .. " |cffffd100★|r" end
     if e.isValue then badge = badge .. " |cff55ff66€|r" end
+    if e.craftCheaper then badge = badge .. " " .. CRAFT_ICON end
     local typ = ns.TYPE_LABEL[e.type] or e.type
     local name = QualityColor(e.quality) .. e.name .. "|r" .. badge .. "  |cff808080" .. typ .. "|r"
     if not e.usable then name = "|cff999999" .. e.name .. "|r  |cff808080" .. typ .. "|r" end

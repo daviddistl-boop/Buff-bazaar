@@ -24,11 +24,12 @@ local DEFAULTS = {
     minDuration   = 0,       -- Mindestdauer in Minuten (0 = aus); Sofort-Traenke und Dauerhaftes zaehlen nicht
     prefDuration  = 0,       -- bevorzugte Dauer in Minuten (0 = egal): beim Auffuellen lieber Gegenstaende, die so lange halten
     strongestOnly = true,    -- je Gruppe nur die staerksten benutzbaren Gegenstaende (keine Level-5-Rollen mit Level 30)
-    hideStocked   = true,
-    defaultStack  = true,    -- Gruppen ohne eigene Ziel-Menge: Ziel ist ein voller Stapel    -- Gruppen ausblenden, deren Ziel-Menge erreicht ist (bis wieder etwas fehlt)
+    hideStocked   = true,    -- Gruppen ausblenden, deren Ziel-Menge erreicht ist (bis wieder etwas fehlt)
+    defaultStack  = true,    -- Gruppen ohne eigene Ziel-Menge: Ziel ist ein voller Stapel
     ahTab         = true,    -- eigener Reiter "Buff Bazaar" im Auktionshaus
-    quickBuy      = false,
-    confirmBuy    = true,    -- vor dem Kauf nachfragen (Menge, Gesamtpreis, was danach im Vorrat fehlt)   -- AH-Reiter: Klick auf Zeile prueft den Preis, zweiter Klick kauft
+    quickBuy      = false,   -- AH-Reiter: Klick auf Zeile prueft den Preis, zweiter Klick kauft
+    confirmBuy    = true,    -- vor dem Kauf nachfragen (Menge, Gesamtpreis, was danach im Vorrat fehlt)
+    showCraft     = true,    -- zeigen, wenn Selbst-Herstellen guenstiger ist (Rezepte aus dem Berufsfenster)
     ahOpenTab     = false,   -- beim Oeffnen des AH gleich diesen Reiter zeigen
     -- Buff-Leiste: Gegenstaende aus den Taschen zum Anklicken – nur, wenn sie staerker sind als ein aktiver Buff
     bar = {
@@ -399,6 +400,17 @@ function ns.BuildList()
                     if price and eff.amount and eff.amount > 0 then e.perPoint = price / eff.amount end
                     -- Kosten je Stunde: was die Wirkung eine Stunde lang kostet (nicht bei Sofort-Traenken/dauerhaft)
                     if price and eff.duration and eff.duration > 0 then e.perHour = price * 3600 / eff.duration end
+                    -- selbst herstellen: Zutatenkosten je Stueck, und ob das billiger ist als kaufen
+                    if S.showCraft ~= false and ns.CraftCost then
+                        local cost, priced, rec = ns.CraftCost(id)
+                        e.recipe = rec
+                        if cost then
+                            e.craftCost = cost
+                            e.craftCheaper = price ~= nil and cost < price
+                        elseif rec and priced == false then
+                            e.craftNoPrice = true
+                        end
+                    end
                     byKind[eff.kind] = byKind[eff.kind] or {}
                     table.insert(byKind[eff.kind], e)
                 end

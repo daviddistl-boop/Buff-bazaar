@@ -1133,6 +1133,50 @@ SlashCmdList.BUFFBAZAAR("check 13446")
 SlashCmdList.BUFFBAZAAR("check")
 SlashCmdList.BUFFBAZAAR("")
 
+-- Selbst herstellen: Rezept aus dem Berufsfenster (klassische Schnittstelle), Zutaten aus Scan und Haendler
+do
+    ITEMS[992001] = { name = "Elixir of Craft", subClassID = 2, minLevel = 1, tooltip = { "Use: Increases Agility by 10 for 1 hour." } }
+    ITEMS[992002] = { name = "Herb", classID = 7, subClassID = 9, minLevel = 1, tooltip = {} }
+    ITEMS[992003] = { name = "Vial", classID = 7, subClassID = 11, minLevel = 1, tooltip = {} }
+    local skills = { { "Elixirs", "header" }, { "Elixir of Craft", "optimal", item = 992001, reagents = { { 992002, 2 }, { 992003, 1 } } } }
+    GetNumTradeSkills = function() return #skills end
+    GetTradeSkillInfo = function(i) return skills[i][1], skills[i][2] end
+    GetTradeSkillLine = function() return "Alchemy" end
+    GetTradeSkillItemLink = function(i) return skills[i].item and ("|Hitem:" .. skills[i].item .. "::::|h[x]|h") end
+    GetTradeSkillNumMade = function() return 1, 1 end
+    GetTradeSkillNumReagents = function(i) return skills[i].reagents and #skills[i].reagents or 0 end
+    GetTradeSkillReagentInfo = function(i, j) return "r", 0, skills[i].reagents[j][2], 0 end
+    GetTradeSkillReagentItemLink = function(i, j) return "|Hitem:" .. skills[i].reagents[j][1] .. "::::|h[r]|h" end
+    eq("craft: recipes read", ns.ReadTradeSkill(), 1)
+    eq("craft: reagent known", ns.IsReagent(992002), true)
+    -- Haendler: Phiole fuer 4 Kupfer
+    GetMerchantNumItems = function() return 1 end
+    GetMerchantItemInfo = function() return "Vial", 0, 4, 1, -1 end
+    GetMerchantItemLink = function() return "|Hitem:992003::::|h[Vial]|h" end
+    GetMerchantItemCostInfo = function() return 0 end
+    ns.ReadMerchant()
+    local db = ns.ScanDB()
+    db.items[992002] = { p = 300, t = time() }   -- Kraut 3 Silber
+    db.items[992001] = { p = 1000, t = time() }  -- Elixier 10 Silber
+    local cost = ns.CraftCost(992001)
+    eq("craft: cost = 2 herbs + vial", cost, 2 * 300 + 4)
+    table.insert(ns.KNOWN_ITEMS, 992001)
+    local savedAll, savedPrice = ns.S.showAll, ns.S.priceSource
+    ns.S.showAll, ns.S.priceSource = true, "scan"
+    local found
+    for _, g in ipairs(ns.BuildList().stock) do
+        for _, e in ipairs(g.entries) do if e.id == 992001 then found = e end end
+    end
+    eq("craft: entry cheaper to craft", found and found.craftCheaper, true)
+    eq("craft: entry cost", found and found.craftCost, 604)
+    -- Zutat ohne Preis: keine Kosten, aber Rezept bekannt
+    db.items[992002] = nil
+    local c2, priced = ns.CraftCost(992001)
+    eq("craft: missing reagent price", c2 == nil and priced == false, true)
+    table.remove(ns.KNOWN_ITEMS)
+    ns.S.showAll, ns.S.priceSource = savedAll, savedPrice
+end
+
 print = realPrint
 if os.getenv("VERBOSE") then for _, l in ipairs(print_buffer) do print(l) end end
 print(("%d passed, %d failed"):format(passed, failures))

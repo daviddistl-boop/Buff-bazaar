@@ -129,6 +129,8 @@ end
 local ENHANCE_CLASS = 8 -- Gegenstandsverbesserung (eigene Klasse im modernen Client)
 
 local function Wanted(itemID)
+    -- Zutaten deiner Rezepte (Kraeuter, Phiolen ...) fuer "Selbst herstellen"
+    if ns.IsReagent and ns.IsReagent(itemID) then return true end
     local _, _, _, _, _, classID, subClassID = GetItemInfoInstant(itemID)
     if classID == ENHANCE_CLASS then return true end
     return classID == CONSUMABLE and (WANTED_SUB[subClassID or -1] or subClassID == 6)
@@ -143,6 +145,10 @@ local SEARCH_WORDS = {
 local function BuildQueries()
     local q = { { classID = (Enum and Enum.ItemClass and Enum.ItemClass.Consumable) or CONSUMABLE } }
     q[2] = { classID = (Enum and Enum.ItemClass and Enum.ItemClass.ItemEnhancement) or ENHANCE_CLASS }
+    -- Handwerkswaren (Kraeuter usw.), wenn du Rezepte kennst: Zutatenpreise fuer "Selbst herstellen"
+    if ns.S.showCraft ~= false and ns.HasRecipes and ns.HasRecipes() then
+        q[#q + 1] = { classID = (Enum and Enum.ItemClass and Enum.ItemClass.Tradegoods) or 7 }
+    end
     local words = SEARCH_WORDS[GetLocale and GetLocale() or "enUS"] or SEARCH_WORDS.enUS
     for _, w in ipairs(words) do q[#q + 1] = { text = w, loose = true } end
     return q

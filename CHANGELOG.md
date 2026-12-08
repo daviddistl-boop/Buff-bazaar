@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.13.0
+- New: **craft it yourself**. Open your profession window once (e.g. Alchemy, Cooking) – Buff Bazaar remembers the
+  recipes your character knows and adds up the reagents (auction house or vendor, whichever is cheaper; vendor prices
+  are picked up when you open a merchant). Items that are cheaper to craft get a hammer in the list; tooltip and buy
+  area show the crafting cost, the difference and the reagents. "Restock all" marks them in its list.
+  The auction house scan also reads trade goods prices when you know recipes. Setting: "Show crafting costs".
+
 ## 0.12.0
 - New: **Restock all** (auction house tab → "Stock"). Buys what's missing in every group – the best value (€) in the
   missing amount. First a dialog lists everything with the estimated total; then item by item: Buff Bazaar asks

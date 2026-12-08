@@ -86,6 +86,10 @@ local function DrawPane()
             .. (e.isBest and "  |cffffd100★|r" or ""),
     }
     if e.perHour then lines[#lines + 1] = "|cffbbbbbb" .. L["Cost per hour"] .. ": " .. ns.Money(e.perHour) .. "|r" end
+    if e.craftCheaper then
+        lines[#lines + 1] = "|cff66ccff" .. ns.Subst(L["Cheaper to craft yourself: {cost} ({n} less)."],
+            { cost = ns.Money(e.craftCost), n = ns.Money(e.price - e.craftCost) }) .. "|r"
+    end
     if e.owned > 0 then lines[#lines + 1] = "|cff88bbff" .. ns.OwnedText(e) .. "|r" end
     if e.incoming and e.incoming > 0 then
         lines[#lines + 1] = "|cffbbbbbb" .. ns.Subst(L["({n} in the mail)"], { n = e.incoming }) .. "|r"

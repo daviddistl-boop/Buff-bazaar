@@ -1,6 +1,6 @@
 # Buff Bazaar – Your consumables & enhancements shop
 
-*Text für die CurseForge-Projektseite (Beschreibung, Editor auf Markdown stellen). Englisch zuerst, darunter Deutsch. Stand: 0.12.0.*
+*Text für die CurseForge-Projektseite (Beschreibung, Editor auf Markdown stellen). Englisch zuerst, darunter Deutsch. Stand: 0.13.0.*
 
 ---
 
@@ -16,6 +16,7 @@ Buff Bazaar looks at everything the auction house offers to make your character 
 - **Strongest only** – per group only the strongest items you can use, no level 5 scrolls at level 30. A weaker item that lasts longer stays.
 - **Minimum duration** (optional) – hide everything that lasts shorter, e.g. under 30 minutes. Instant potions stay.
 - **Main effect** per character – e.g. spell damage: only matching armor kits, weapon oils and food are restocked.
+- **Craft it yourself** – open your profession once: a hammer marks what's cheaper to craft from reagents than to buy.
 - **Cost per hour** – what an item costs for one hour of its effect, also as a sort mode.
 - **★ Best** – the strongest one you can use. **€ Best value** – the lowest price per point among the strong ones (not just the weakest potion).
 - **Duration, price, price per point** and **how many you already have** (bags, bank and what's still in the mail).
@@ -69,6 +70,7 @@ Buff Bazaar schaut sich alles im Auktionshaus an, was deinen Charakter eine Zeit
 - **Nur die stärksten** – je Gruppe nur die stärksten Gegenstände, die du benutzen kannst, keine Level-5-Rollen auf Level 30. Ein schwächerer, der länger hält, bleibt.
 - **Mindestdauer** (optional) – blendet alles aus, was kürzer wirkt, z. B. unter 30 Minuten. Sofort wirkende Tränke bleiben.
 - **Schwerpunkt** je Charakter – z. B. Zauberschaden: nur passende Rüstungssets, Waffenöle und Essen werden aufgefüllt.
+- **Selbst herstellen** – öffne einmal deinen Beruf: Ein Hammer markiert, was aus Zutaten günstiger ist als gekauft.
 - **Kosten je Stunde** – was ein Gegenstand für eine Stunde Wirkung kostet, auch als Sortierung.
 - **★ Beste Wahl** – das Stärkste, das du benutzen kannst. **€ Preis-Tipp** – der geringste Preis je Punkt unter den starken (nicht einfach der schwächste Trank).
 - **Dauer, Preis, Preis je Punkt** und **wie viele du schon hast** (Taschen, Bank und was noch in der Post liegt).
