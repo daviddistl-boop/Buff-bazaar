@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.15.6
+- Buff bar learns from the game: when using an item from the bar fails with "A more powerful spell is already
+  active", Buff Bazaar remembers exactly which active buffs of the same effect blocked it (WoW Forever has its own
+  items, e.g. Elixir of Lesser Intellect vs. Arcane Intellect) and hides the item only while one of those buffs is
+  active – other buffs are not affected.
+- Fix: buying single auctions (e.g. Lesser Wizard Oil) could show "97x for 11s 98c" although one auction with one
+  item was bought – some clients report the number of offers as quantity. The quantity is now checked against the
+  usual price per item; the mail count is right again too.
+- Improvement tooltips show everything a stat improves: Agility – critical strike, dodge, armor (and attack power
+  for hunters and rogues), Strength – attack power and block value with a shield, Intellect – mana and spell critical
+  strike, Stamina – health, Spirit – regeneration.
+- Critical strike and dodge per point now also work in clients that don't report them: Buff Bazaar learns them when
+  you hover Agility/Intellect in the character window once, otherwise it uses the Classic values for your class
+  and level.
+
 ## 0.15.5
 - Fix: after logging in (especially after a few days away) the list could be short – elixirs, scrolls and
   enhancements missing, some items under "Other". The game loads item tooltips bit by bit after login, and Buff Bazaar

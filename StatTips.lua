@@ -95,16 +95,18 @@ local function OnShow(tt)
     local first = _G[name .. "TextLeft1"]
     local kind, value = ns.StatFromLine(first and first:GetText())
     if not kind or value <= 0 then return end
-    local list = ns.StatSuggestions(kind)
-    if #list == 0 then return end
 
-    -- die Zeilen des Spiels (vor unseren) zum Hochrechnen merken
+    -- die Zeilen des Spiels (vor unseren) zum Hochrechnen merken – und daraus Krit/Ausweichen je Punkt lernen
     local gameLines = {}
     for i = 2, tt:NumLines() do
         local fs = _G[name .. "TextLeft" .. i]
         local t = fs and fs:GetText()
         if t and t ~= "" then gameLines[#gameLines + 1] = t end
     end
+    if ns.LearnStatRatios then ns.LearnStatRatios(kind, value, gameLines) end
+
+    local list = ns.StatSuggestions(kind)
+    if #list == 0 then return end
 
     busy = true
     tt:AddLine(" ")
@@ -197,6 +199,55 @@ local function PerPoint(fromStat, statIndex)
     if v and stat and stat > 0 then return v / stat end
 end
 
+---------------------------------------------------------------------------
+-- Krit/Ausweichen je Punkt Beweglichkeit, Zauberkrit je Punkt Intelligenz
+-- 1. gelernt aus dem Charakterfenster ("Erhöht die kritische Trefferchance um 3.7%" bei 40 Beweglichkeit)
+-- 2. sonst Classic-Werte je Klasse (Punkte fuer 1 % auf Stufe 60), auf die Stufe umgerechnet
+---------------------------------------------------------------------------
+local CRIT60 = { WARRIOR = 20, PALADIN = 20, HUNTER = 53, ROGUE = 29, DRUID = 20, SHAMAN = 20, MAGE = 20, PRIEST = 20, WARLOCK = 20 }
+local DODGE60 = { WARRIOR = 20, PALADIN = 20, HUNTER = 26.5, ROGUE = 14.5, DRUID = 20, SHAMAN = 20, MAGE = 20, PRIEST = 20, WARLOCK = 20 }
+local SPELLCRIT60 = { MAGE = 59.5, PRIEST = 59.2, WARLOCK = 60.6, DRUID = 60, SHAMAN = 59.5, PALADIN = 54 }
+local CRIT_WORDS = { "crit", "krit" }
+local DODGE_WORDS = { "dodge", "ausweich" }
+local SPELL_WORDS = { "spell", "zauber" }
+
+local function CharKey()
+    return (UnitName and UnitName("player") or "?") .. "-" .. (GetRealmName and GetRealmName() or "?")
+end
+local function Level() return (UnitLevel and tonumber(UnitLevel("player"))) or 60 end
+local function Has(low, words) for _, w in ipairs(words) do if low:find(w, 1, true) then return true end end end
+local function Percent(text) return tonumber((text:match("(%d+[%.,]?%d*)%s*%%") or ""):gsub(",", ".") .. "") end
+
+-- aus den Zeilen des Charakterfensters lernen (je Charakter, mit Stufe)
+function ns.LearnStatRatios(kind, value, lines)
+    if not ns.db or not value or value <= 0 then return end
+    ns.db.ratios = type(ns.db.ratios) == "table" and ns.db.ratios or {}
+    local r = ns.db.ratios[CharKey()] or {}
+    local learned = false
+    for _, t in ipairs(lines or {}) do
+        local low = (ns.PlainText and ns.PlainText(t) or t):lower()
+        local p = Percent(low)
+        if p then
+            if kind == "stat:agi" and Has(low, CRIT_WORDS) and not Has(low, SPELL_WORDS) then r.crit = p / value learned = true
+            elseif kind == "stat:agi" and Has(low, DODGE_WORDS) then r.dodge = p / value learned = true
+            elseif kind == "stat:int" and Has(low, CRIT_WORDS) then r.spellcrit = p / value learned = true end
+        end
+    end
+    if learned then
+        r.level = Level()
+        ns.db.ratios[CharKey()] = r
+    end
+end
+
+-- Prozent je Punkt: gelernt (auf die jetzige Stufe umgerechnet), sonst aus der Tabelle
+local function Ratio(which, table60, class)
+    local r = ns.db and ns.db.ratios and ns.db.ratios[CharKey()]
+    if r and r[which] and r.level then return r[which] * r.level / math.max(1, Level()) end
+    local per60 = class and table60[class]
+    if per60 then return (1 / per60) * 60 / math.max(1, Level()) end
+end
+ns.StatRatio = Ratio
+
 -- Zeilen { label, from, plus, pct } – from = jetziger Wert (nil: nur "+plus"), pct = Werte in Prozent
 function ns.StatGains(kind, amount)
     if not kind or not amount or amount <= 0 then return nil end
@@ -205,6 +256,7 @@ function ns.StatGains(kind, amount)
     if UnitClass then class = select(2, UnitClass("player")) end
     local rows = {}
     local function row(label, from, plus, pct) rows[#rows + 1] = { label = label, from = from, plus = plus, pct = pct } end
+    local function note(label, text) rows[#rows + 1] = { label = label, note = text } end
 
     local idx = STAT_INDEX[base]
     if idx then
@@ -213,18 +265,23 @@ function ns.StatGains(kind, amount)
             row(L["Health"], Health(), amount * 10)
         elseif base == "stat:int" then
             if UsesMana() then row(L["Mana"], Mana(), amount * 15) end
-            local per = PerPoint(GetSpellCritChanceFromIntellect, 4)
+            local per = PerPoint(GetSpellCritChanceFromIntellect, 4) or Ratio("spellcrit", SPELLCRIT60, class)
             if per then row(L["Spell critical strike"], SpellCrit(), amount * per, true) end
         elseif base == "stat:str" then
             row(L["Attack power"], AttackPower(), amount * (STR_AP2[class] and 2 or 1))
+            -- Blockwert: 1 je 20 Staerke, wenn ein Schild getragen wird
+            local block = Num(GetShieldBlock)
+            if block and block > 0 then row(L["Block value"], block, amount / 20) end
         elseif base == "stat:agi" then
-            local per = PerPoint(GetCritChanceFromAgility, 2)
-            if per then
-                row(L["Critical strike"], Num(GetCritChance), amount * per, true)
-                row(L["Dodge"], Num(GetDodgeChance), amount * per, true)
-            end
+            local crit = PerPoint(GetCritChanceFromAgility, 2) or Ratio("crit", CRIT60, class)
+            local dodge = Ratio("dodge", DODGE60, class) or crit
+            if crit then row(L["Critical strike"], Num(GetCritChance), amount * crit, true) end
+            if dodge then row(L["Dodge"], Num(GetDodgeChance), amount * dodge, true) end
             row(L["Armor"], Armor(), amount * 2)
             if AGI_AP[class] then row(L["Attack power"], AttackPower(), amount) end
+            if class == "HUNTER" then row(L["Ranged attack power"], nil, amount * 2) end
+        elseif base == "stat:spi" then
+            note(L["Regeneration"], L["faster health and mana regeneration"])
         end
     elseif base == "stat:all" then
         for k, i in pairs(STAT_INDEX) do row(ns.GroupLabel(k), StatValue(i), amount) end
@@ -266,6 +323,7 @@ end
 
 -- rechte Spalte: "97 » 106   +9 %" (Prozentwerte: "8.5 % » 9.9 %   +1.4")
 function ns.StatGainText(r)
+    if r.note then return "|cffbbbbbb" .. r.note .. "|r" end
     if not r.from then return "|cff55ff66+" .. Fmt(r.plus, r.pct) .. "|r" end
     local to = r.from + r.plus
     local gain

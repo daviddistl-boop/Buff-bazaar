@@ -1113,6 +1113,27 @@ do
     p = Plan({ { name = "Power Word: Fortitude", text = "Increases Stamina by 54.", left = 1500, spellId = 1245 } })
     eq("bar: class buff hides weaker scroll", Ids(p.scroll), "991005")
     eq("bar: elixir stacks with class buff", Ids(p.elixir), "991003")
+    -- das Spiel meldet beim Klick "Ein mächtigerer Zauber ist aktiv": genau die aktiven Buffs derselben Wirkung merken
+    local savedAuras = ns.PlayerAuras
+    ns.PlayerAuras = function()
+        return { { name = "Power Word: Fortitude", text = "Increases Stamina by 54.", left = 1500, spellId = 1245 } }
+    end
+    ns.lastBarClick = { id = 991003, t = (GetTime and GetTime()) or 0 }
+    eq("bar: bounce noticed", ns.OnBarError("Ein mächtigerer Zauber ist aktiv."), true)
+    eq("bar: blocker remembered", ns.BounceBlockers(991003) and ns.BounceBlockers(991003)[1245], true)
+    ns.PlayerAuras = savedAuras
+    p = Plan({ { name = "Power Word: Fortitude", text = "Increases Stamina by 54.", left = 1500, spellId = 1245 } })
+    eq("bar: learned blocker hides item", Ids(p.elixir), "")
+    -- ein anderer Ausdauer-Buff (nicht gelernt) blendet es nicht aus
+    p = Plan({ { name = "Blessing of Stamina", text = "Increases Stamina by 60.", left = 1500, spellId = 77777, source = "party1" } })
+    eq("bar: other buff of same effect does not hide", Ids(p.elixir), "991003")
+    p = Plan({})
+    eq("bar: learned item shown without buff", Ids(p.elixir), "991003")
+    -- gelernter Buff laeuft gleich aus -> wieder zeigen, mit Restzeit
+    p = Plan({ { name = "Power Word: Fortitude", text = "Increases Stamina by 54.", left = 60, spellId = 1245 } })
+    eq("bar: learned blocker expiring shows item", p.elixir[1] and p.elixir[1].left, 60)
+    eq("bar: other errors ignored", ns.OnBarError("Not enough mana"), false)
+    ns.db.bounced = nil
     -- Buff von einem Gegenstand (selbst gegeben, kein eigener Zauber, z. B. Agammagans Kraft): ersetzt das Elixier
     IsPlayerSpell = function() return false end
     p = Plan({ { name = "Agamaggan's Might", text = "Increases Stamina by 8.", left = 900, source = "player", spellId = 16612 } })
@@ -1302,6 +1323,23 @@ do
     eq("gain: warrior str 2 AP", Row(ns.StatGains("stat:str", 4), "Attack power").plus, 8)
     eq("gain: unknown kind", ns.StatGains("other", 10), nil)
     eq("gain: no arrow glyph", ns.StatGainText(Row(rows, "Health")):find("→", 1, true), nil)
+    -- ohne GetCritChanceFromAgility: Krieger auf Stufe 60 -> 20 Beweglichkeit je 1 % Krit
+    GetCritChanceFromAgility = nil
+    local savedLevel = UnitLevel
+    UnitLevel = function() return 60 end
+    rows = ns.StatGains("stat:agi", 20)
+    eq("gain: crit from class table", Row(rows, "Critical strike") and string.format("%.2f", Row(rows, "Critical strike").plus), "1.00")
+    eq("gain: dodge from class table", Row(rows, "Dodge") ~= nil, true)
+    -- aus dem Charakterfenster gelernt: 40 Beweglichkeit = 3.7 % Krit, 3.7 % Ausweichen
+    ns.LearnStatRatios("stat:agi", 40, { "Increases your critical strike chance by 3.7%.", "Increases armor by 80.", "Increases dodge chance by 3.7%." })
+    rows = ns.StatGains("stat:agi", 40)
+    eq("gain: learned crit", string.format("%.1f", Row(rows, "Critical strike").plus), "3.7")
+    eq("gain: learned dodge", string.format("%.1f", Row(rows, "Dodge").plus), "3.7")
+    -- Willenskraft: Hinweis statt Zahl
+    rows = ns.StatGains("stat:spi", 10)
+    eq("gain: spirit note", Row(rows, "Regeneration") and Row(rows, "Regeneration").note ~= nil, true)
+    ns.db.ratios = nil
+    UnitLevel = savedLevel
     UnitStat, UnitPowerType = saved.UnitStat, saved.UnitPowerType
     UnitPowerMax, UnitArmor, UnitHealthMax, GetCritChanceFromAgility, GetCritChance, GetDodgeChance = nil, nil, nil, nil, nil, nil
 end
@@ -1355,6 +1393,11 @@ do
     eq("use line later", ns.Effect(994002) and ns.Effect(994002).kind, "stat:sta")
     GetTime = savedTime
 end
+
+-- Einzelangebot: "quantity" 97, Preis 11s98, ueblich 11s85 je Stueck -> 1 Stueck; echter Stapel bleibt
+eq("item stack: offers counted as quantity", ns.ItemAuctionStack(97, 1198, 1185), 1)
+eq("item stack: real stack of 5", ns.ItemAuctionStack(5, 5900, 1185), 5)
+eq("item stack: no expected price", ns.ItemAuctionStack(3, 100, nil), 3)
 
 print = realPrint
 if os.getenv("VERBOSE") then for _, l in ipairs(print_buffer) do print(l) end end

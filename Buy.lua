@@ -285,6 +285,15 @@ ModernPoll = function()
     end)
 end
 
+-- Stueckzahl eines Einzelangebots. Manche Clients melden in "quantity" die Zahl gleicher Angebote statt der
+-- Stueckzahl des einen. Passt der Preis nicht im Entferntesten zu so vielen Stueck (weniger als 40 % des ueblichen
+-- Stueckpreises), ist es 1 Stueck.
+function ns.ItemAuctionStack(quantity, buyout, expected)
+    local q = math.max(1, tonumber(quantity) or 1)
+    if q > 1 and expected and expected > 0 and buyout and buyout < expected * q * 0.4 then return 1 end
+    return q
+end
+
 -- Moderne Schnittstelle: Einzelangebote (guenstigster Preis je Stueck, keine eigenen)
 local function OnItemResults(itemKey)
     if buy.state ~= "pricing" or buy.kind then return end
@@ -295,14 +304,15 @@ local function OnItemResults(itemKey)
     for i = 1, n do
         local r = C_AuctionHouse.GetItemSearchResultInfo(key, i)
         if r and r.buyoutAmount and r.buyoutAmount > 0 and not r.containsOwnerItem then
-            local per = r.buyoutAmount / math.max(1, r.quantity or 1)
-            if not best or per < best.per then best = { per = per, r = r } end
+            local stack = ns.ItemAuctionStack(r.quantity, r.buyoutAmount, buy.expected)
+            local per = r.buyoutAmount / stack
+            if not best or per < best.per then best = { per = per, r = r, stack = stack } end
         end
     end
     if not best then Reset("error", L["Nobody sells this right now."]) return end
     buy.kind = "item"
     buy.auctionID, buy.buyout = best.r.auctionID, best.r.buyoutAmount
-    Confirmable(best.r.buyoutAmount, best.per, best.r.quantity or 1)
+    Confirmable(best.r.buyoutAmount, best.per, best.stack)
 end
 OnItemResultsFwd = OnItemResults
 

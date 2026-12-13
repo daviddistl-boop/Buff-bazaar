@@ -192,7 +192,7 @@ function ns.ActiveBuffs(auras, items)
             src = AuraSource(a)
         end
         if kind and kind ~= "other" and amount and amount > 0 then
-            active[#active + 1] = { kind = kind, amount = amount, src = src, left = a.left, name = a.name }
+            active[#active + 1] = { kind = kind, amount = amount, src = src, left = a.left, name = a.name, spellId = a.spellId }
         end
     end
     return active
@@ -250,6 +250,54 @@ end
 ---------------------------------------------------------------------------
 -- Plan: welche Knoepfe in welcher Zeile?
 ---------------------------------------------------------------------------
+---------------------------------------------------------------------------
+-- Vom Spiel gelernt: "Ein mächtigerer Zauber ist aktiv" beim Benutzen aus der Leiste. Gemerkt werden genau die
+-- Buffs mit derselben Wirkung, die in diesem Moment aktiv waren (Zauber-ID und Name) – nur sie blenden den
+-- Gegenstand spaeter aus. So breitet sich ein Fehlversuch nicht auf andere Buffs aus.
+-- WoW Forever hat eigene Gegenstaende, fuer die die Classic-Regeln nicht immer gelten.
+---------------------------------------------------------------------------
+local function Bounced()
+    if not ns.db then return {} end
+    ns.db.bounced = type(ns.db.bounced) == "table" and ns.db.bounced or {}
+    return ns.db.bounced
+end
+-- { [Zauber-ID oder Name] = true } der Buffs, die diesen Gegenstand blockieren, oder nil
+function ns.BounceBlockers(itemID)
+    local b = Bounced()[itemID]
+    return type(b) == "table" and next(b) and b or nil
+end
+-- blockers: Liste aktiver Buffs { spellId, name }; true, wenn etwas Neues gelernt wurde
+function ns.MarkBounced(itemID, blockers)
+    if not itemID or not blockers or #blockers == 0 then return false end
+    local all = Bounced()
+    local set = type(all[itemID]) == "table" and all[itemID] or {}
+    local new = false
+    for _, a in ipairs(blockers) do
+        local key = a.spellId or a.name
+        if key and not set[key] then set[key] = true new = true end
+    end
+    all[itemID] = set
+    return new
+end
+
+-- staerkster aktiver Buff aus der gelernten Liste (nicht gleich auslaufend); zweiter Wert: Restzeit, wenn er
+-- gleich auslaeuft und mindestens so stark ist wie der Gegenstand
+local function LearnedBlock(active, itemID, kind, amount, rebuffSec)
+    local set = ns.BounceBlockers(itemID)
+    if not set then return 0, nil end
+    local best, left = 0, nil
+    for _, a in ipairs(active) do
+        if a.kind == kind and ((a.spellId and set[a.spellId]) or (a.name and set[a.name])) then
+            if not a.left or a.left > rebuffSec then
+                if a.amount > best then best = a.amount end
+            elseif a.amount >= amount then
+                left = math.max(left or 0, a.left)
+            end
+        end
+    end
+    return best, left
+end
+
 local function RowOf(itype)
     if itype == "elixir" or itype == "flask" then return "elixir" end
     if itype == "scroll" then return "scroll" end
@@ -306,10 +354,13 @@ function ns.BarPlan(bag, active, weapon, opts)
                 if (weapon.left or 0) > rebuff then show = false else b.left = weapon.left end
             end
         else
-            if b.eff.amount <= ActiveAmount(active, b.eff.kind, b.eff.type, rebuff) then
+            -- gelernt: genau diese Buffs blockieren den Gegenstand
+            local learned, learnedLeft = LearnedBlock(active, b.id, b.eff.kind, b.eff.amount, rebuff)
+            local blocking = math.max(ActiveAmount(active, b.eff.kind, b.eff.type, rebuff), learned)
+            if b.eff.amount <= blocking then
                 show = false
             else
-                b.left = ExpiringLeft(active, b.eff.kind, b.eff.type, b.eff.amount, rebuff)
+                b.left = ExpiringLeft(active, b.eff.kind, b.eff.type, b.eff.amount, rebuff) or learnedLeft
             end
         end
         if show then table.insert(plan[b.row], b) end
@@ -419,6 +470,8 @@ local function Button(i)
     b.timer:SetPoint("TOP", 0, -2)
     b.timer:SetTextColor(1, 0.82, 0)
     b:SetScript("OnEnter", ButtonTooltip)
+    -- Klick merken: meldet das Spiel gleich "Ein mächtigerer Zauber ist aktiv", lernen wir daraus
+    b:HookScript("PostClick", function(self) ns.lastBarClick = { id = self.itemID, t = Now() } end)
     b:SetScript("OnLeave", GameTooltip_Hide)
     buttons[i] = b
     return b
@@ -631,7 +684,44 @@ ev:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 pcall(ev.RegisterEvent, ev, "UNIT_AURA")
 pcall(ev.RegisterEvent, ev, "UNIT_INVENTORY_CHANGED")
 pcall(ev.RegisterEvent, ev, "BAG_UPDATE_COOLDOWN")
-ev:SetScript("OnEvent", function(_, event, unit)
+pcall(ev.RegisterEvent, ev, "UI_ERROR_MESSAGE")
+
+-- "Ein mächtigerer Zauber ist aktiv" kurz nach einem Klick in der Leiste?
+local BOUNCED_WORDS = { "more powerful", "mächtigerer" }
+function ns.OnBarError(message)
+    local click = ns.lastBarClick
+    if not click or not click.id or Now() - click.t > 2 or type(message) ~= "string" then return false end
+    local low = message:lower()
+    local hit = (SPELL_FAILED_AURA_BOUNCED and message == SPELL_FAILED_AURA_BOUNCED) or false
+    for _, w in ipairs(BOUNCED_WORDS) do if low:find(w, 1, true) then hit = true end end
+    if not hit then return false end
+    ns.lastBarClick = nil
+    -- welche Buffs mit derselben Wirkung sind gerade aktiv? Genau die merken
+    local eff = ns.Effect(click.id)
+    if not eff then return true end
+    local items = {}
+    if ns.BagItems then ns.BagItems(function(id) items[#items + 1] = id end) end
+    local blockers = {}
+    for _, a in ipairs(ns.ActiveBuffs(ns.PlayerAuras(), items)) do
+        if a.kind == eff.kind then blockers[#blockers + 1] = a end
+    end
+    if ns.MarkBounced(click.id, blockers) then
+        local d = ns.ItemData(click.id)
+        local names = {}
+        for _, a in ipairs(blockers) do names[#names + 1] = a.name or ("#" .. tostring(a.spellId)) end
+        ns.Print(ns.Subst(L["Noted: {item} does not work together with {buffs} – the bar hides it while that is active."],
+            { item = d and d.name or ("#" .. click.id), buffs = table.concat(names, ", ") }))
+        Queue()
+    end
+    return true
+end
+
+ev:SetScript("OnEvent", function(_, event, unit, message)
+    if event == "UI_ERROR_MESSAGE" then
+        -- Argumente: (Fehlertyp, Text); aeltere Clients nur (Text)
+        ns.OnBarError(type(message) == "string" and message or unit)
+        return
+    end
     if event == "PLAYER_LOGIN" then
         ns.CreateBuffBar()
         Queue()
