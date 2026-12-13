@@ -1335,6 +1335,27 @@ do
     db.seen[993001] = nil
 end
 
+-- Tooltip nach dem Einloggen erst halb geladen: nicht fuer die ganze Sitzung als "Sonstiges"/"kein Trank" merken
+do
+    local savedTime = GetTime
+    local now = 1000
+    GetTime = function() return now end
+    ITEMS[994001] = { name = "Elixir of Late Loading", subClassID = 2, minLevel = 1, tooltip = { "Use: Retrieving item information" } }
+    local e = ns.Effect(994001)
+    eq("half loaded: other at first", e and e.kind, "other")
+    ITEMS[994001].tooltip = { "Use: Increases Agility by 10 for 1 hour." }
+    eq("half loaded: still cached right away", ns.Effect(994001).kind, "other")
+    now = now + 6
+    eq("half loaded: read again later", ns.Effect(994001).kind, "stat:agi")
+    -- ohne "Benutzen:" zuerst, spaeter mit
+    ITEMS[994002] = { name = "Scroll of Late Loading", subClassID = 4, minLevel = 1, tooltip = { "Binds when picked up" } }
+    eq("no use line at first", ns.Effect(994002), nil)
+    ITEMS[994002].tooltip = { "Use: Increases Stamina by 8 for 30 min." }
+    now = now + 6
+    eq("use line later", ns.Effect(994002) and ns.Effect(994002).kind, "stat:sta")
+    GetTime = savedTime
+end
+
 print = realPrint
 if os.getenv("VERBOSE") then for _, l in ipairs(print_buffer) do print(l) end end
 print(("%d passed, %d failed"):format(passed, failures))

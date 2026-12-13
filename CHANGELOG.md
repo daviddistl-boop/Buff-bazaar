@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.15.5
+- Fix: after logging in (especially after a few days away) the list could be short – elixirs, scrolls and
+  enhancements missing, some items under "Other". The game loads item tooltips bit by bit after login, and Buff Bazaar
+  remembered a half-loaded tooltip ("no use effect") for the whole session. Unsure results are now read again a few
+  seconds later (up to 6 times) and the list updates by itself.
+
 ## 0.15.4
 - Fix: the buff bar offered a weaker elixir while a stronger buff from another item was active (e.g. Agamaggan's
   Might +10 Strength vs. Elixir of Ogre's Strength +8). Known class and world buffs (Fortitude, Arcane Intellect,

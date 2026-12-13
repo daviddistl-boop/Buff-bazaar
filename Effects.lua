@@ -505,7 +505,8 @@ function ns.Analyze(itemID)
             local p = low:find(w, 1, true)
             if p and (not pos or p < pos) then pos = p end
         end
-        if not pos then return nil, "notype" end
+        -- ohne "satt": normales Essen – oder der Text ist noch nicht ganz geladen (spaeter noch einmal lesen)
+        if not pos then return nil, "nowellfed" end
         local part = text:sub(pos)
         kind, amount, show = ns.ParseEffect(part)
         return { type = "food", kind = "food/" .. (kind or "other"), amount = amount or 0, show = show or "", text = text,
@@ -524,17 +525,39 @@ function ns.Analyze(itemID)
         duration = ns.ParseDuration(text), classes = ClassesFrom(lines) }, "ok"
 end
 
+-- Unsichere Ergebnisse (kein "Benutzen:", kein "satt", Wirkung "Sonstiges") koennen daher kommen, dass das Spiel
+-- den Tooltip nach dem Einloggen erst halb geladen hat. Die werden nach ein paar Sekunden noch einmal gelesen.
+local retry = {}
+local RETRY_AFTER, RETRY_MAX = 5, 6
+local refreshQueued = false
+local function Clock() return (GetTime and GetTime()) or (time and time()) or 0 end
+
+local function Unsure(info, why)
+    if info then return info.kind == "other" or info.kind:match("/other$") ~= nil end
+    return why == "nouse" or why == "nowellfed"
+end
+
 function ns.Effect(itemID)
-    local c = cache[itemID]
-    if c ~= nil then return c or nil end
+    local c, r = cache[itemID], retry[itemID]
+    if c ~= nil and not (r and r.n < RETRY_MAX and Clock() - r.t >= RETRY_AFTER) then return c or nil end
     local info, why = ns.Analyze(itemID)
-    if info then
-        cache[itemID] = info
-    elseif why == "notype" or why == "nouse" then
-        cache[itemID] = false -- endgueltig kein Trank / keine Rolle
+    if info or why == "notype" or why == "nouse" or why == "nowellfed" then
+        cache[itemID] = info or false
+        if Unsure(info, why) then
+            r = r or { n = 0 }
+            r.n, r.t = r.n + 1, Clock()
+            retry[itemID] = r
+            -- Liste neu zeichnen, wenn es Zeit fuer den naechsten Versuch ist
+            if r.n < RETRY_MAX and not refreshQueued and C_Timer and ns.RequestRefresh then
+                refreshQueued = true
+                C_Timer.After(RETRY_AFTER + 0.5, function() refreshQueued = false ns.RequestRefresh() end)
+            end
+        else
+            retry[itemID] = nil
+        end
     end
-    -- "loading" / "notooltip": spaeter noch einmal versuchen
+    -- "loading" / "notooltip": beim naechsten Mal noch einmal versuchen
     return info
 end
 
-function ns.ClearEffectCache() wipe(cache) end
+function ns.ClearEffectCache() wipe(cache) wipe(retry) end
