@@ -319,6 +319,8 @@ if LOCALE == "deDE" then
     L["Spell critical strike"] = "Zauberkrit"
     L["Dodge"] = "Ausweichen"
     L["Block value"] = "Blockwert"
+    L["Forgot what the buff bar learned about blocked items ({n})."] = "Vergessen, was die Buff-Leiste über blockierte Gegenstände gelernt hat ({n})."
+    L["forget which buffs block which items"] = "vergessen, welche Buffs welche Gegenstände blockieren"
     L["Noted: {item} does not work together with {buffs} – the bar hides it while that is active."] = "Gemerkt: {item} wirkt nicht zusammen mit {buffs} – die Leiste blendet es aus, solange das aktiv ist."
     L["Ranged attack power"] = "Fernkampf-Angriffskraft"
     L["Regeneration"] = "Regeneration"

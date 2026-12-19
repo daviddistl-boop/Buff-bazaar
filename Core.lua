@@ -640,6 +640,9 @@ SlashCmdList.BUFFBAZAAR = function(msg)
         if ns.UpdateBuffBar then ns.UpdateBuffBar() end
     elseif cmd == "config" or cmd == "settings" or cmd == "options" or cmd == "einstellungen" then
         ns.OpenSettings()
+    elseif cmd == "forget" or cmd == "vergessen" then
+        local n = ns.ForgetBounced and ns.ForgetBounced() or 0
+        ns.Print(ns.Subst(L["Forgot what the buff bar learned about blocked items ({n})."], { n = n }))
     elseif cmd == "auras" then
         if ns.DebugAuras then ns.DebugAuras() end
     elseif cmd == "buffs" or cmd == "fehlt" then
@@ -660,6 +663,7 @@ SlashCmdList.BUFFBAZAAR = function(msg)
         ns.Print("/bazaar bar [lock|unlock|reset] – " .. L["buff bar on/off, lock, reset position"])
         ns.Print("/bazaar config – " .. L["settings"])
         ns.Print("/bazaar buffs – " .. L["which buffs are missing"])
+        ns.Print("/bazaar forget – " .. L["forget which buffs block which items"])
         ns.Print("/bazaar minimap – " .. L["minimap button on/off"])
     else
         ns.Open()

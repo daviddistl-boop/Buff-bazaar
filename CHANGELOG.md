@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.15.7
+- Buff bar: which buff blocks an item is now remembered by name, so all ranks count (e.g. every rank of Arcane
+  Intellect). A buff still only hides an item when it is at least as strong. What 0.15.6 learned is converted.
+- The buff bar corrects itself: when an item and a remembered buff are active at the same time, that buff was not the
+  reason and is dropped. With two candidates only the right one is left over time.
+- New: `/bazaar forget` clears everything the buff bar learned about blocked items.
+
 ## 0.15.6
 - Buff bar learns from the game: when using an item from the bar fails with "A more powerful spell is already
   active", Buff Bazaar remembers exactly which active buffs of the same effect blocked it (WoW Forever has its own

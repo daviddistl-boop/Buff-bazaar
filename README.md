@@ -96,6 +96,7 @@ Not needed. If it is installed, Buff Bazaar also uses its public `OneForAll_API`
 - `/bazaar scan` – scan the auction house (it must be open)
 - `/bazaar all` – show everything / only what helps your class
 - `/bazaar config` – settings
+- `/bazaar forget` – forget which buffs block which items (learned by the buff bar)
 - `/bazaar minimap` – minimap button on/off
 - `/bazaar bar [lock|unlock|reset]` – buff bar on/off, lock, reset position
 - `/bazaar check <item link or ID>` – how Buff Bazaar reads an item (to report wrong effects)

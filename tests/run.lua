@@ -1120,7 +1120,7 @@ do
     end
     ns.lastBarClick = { id = 991003, t = (GetTime and GetTime()) or 0 }
     eq("bar: bounce noticed", ns.OnBarError("Ein mächtigerer Zauber ist aktiv."), true)
-    eq("bar: blocker remembered", ns.BounceBlockers(991003) and ns.BounceBlockers(991003)[1245], true)
+    eq("bar: blocker remembered", ns.BounceBlockers(991003) and ns.BounceBlockers(991003)["Power Word: Fortitude"], true)
     ns.PlayerAuras = savedAuras
     p = Plan({ { name = "Power Word: Fortitude", text = "Increases Stamina by 54.", left = 1500, spellId = 1245 } })
     eq("bar: learned blocker hides item", Ids(p.elixir), "")
@@ -1133,6 +1133,49 @@ do
     p = Plan({ { name = "Power Word: Fortitude", text = "Increases Stamina by 54.", left = 60, spellId = 1245 } })
     eq("bar: learned blocker expiring shows item", p.elixir[1] and p.elixir[1].left, 60)
     eq("bar: other errors ignored", ns.OnBarError("Not enough mana"), false)
+    -- anderer Rang (andere Zauber-ID, gleicher Name) zaehlt auch; schwaecherer Rang blendet nicht aus
+    p = Plan({ { name = "Power Word: Fortitude", text = "Increases Stamina by 43.", left = 1500, spellId = 10937 } })
+    eq("bar: other rank hides too", Ids(p.elixir), "")
+    p = Plan({ { name = "Power Word: Fortitude", text = "Increases Stamina by 3.", left = 1500, spellId = 1243 } })
+    eq("bar: weaker rank does not hide", Ids(p.elixir), "991003")
+    -- 0.15.6 hat IDs gespeichert: in Namen umgewandelt
+    ns.db.bounced = { [991003] = { [1243] = true } }
+    eq("bar: old id converted to name", ns.BounceBlockers(991003)["Power Word: Fortitude"], true)
+    eq("bar: old id gone", ns.db.bounced[991003][1243], nil)
+    -- zwei Kandidaten: beide gemerkt; wirkt das Elixier zusammen mit einem davon, wird der gestrichen
+    do
+        local fort = { name = "Power Word: Fortitude", text = "Increases Stamina by 54.", left = 1500, spellId = 1245 }
+        local song = { name = "Song of Stamina", text = "Increases Stamina by 20.", left = 1500, spellId = 77778, source = "party1" }
+        local weak = { name = "Weak Stamina", text = "Increases Stamina by 2.", left = 1500, spellId = 77779, source = "party1" }
+        local own = { name = "Fortitude Elixir", text = "Increases Stamina by 5.", left = 1500, spellId = 555003, source = "player" }
+        local savedSpell = C_Item.GetItemSpell
+        C_Item.GetItemSpell = function(id) if id == 991003 then return "Fortitude Elixir", 555003 end end
+        ns.db.bounced = nil
+        local function Fail(list)
+            ns.PlayerAuras = function() return list end
+            ns.lastBarClick = { id = 991003, t = (GetTime and GetTime()) or 0 }
+            ns.OnBarError("Ein mächtigerer Zauber ist aktiv.")
+            ns.PlayerAuras = savedAuras
+            return ns.BounceBlockers(991003) or {}
+        end
+        local set = Fail({ fort, song, weak })
+        eq("learn: both candidates", set[fort.name] and set[song.name], true)
+        eq("learn: weaker buff is no candidate", set[weak.name], nil)
+        eq("correct: nothing without the item's own buff", ns.CorrectBounced({ fort, song }), false)
+        eq("correct: other rank of the item does not count",
+            ns.CorrectBounced({ song, { name = own.name, spellId = 555999 } }), false)
+        eq("correct: coexisting buff dropped", ns.CorrectBounced({ own, song }), true)
+        set = ns.BounceBlockers(991003)
+        eq("correct: real blocker stays", set[fort.name], true)
+        eq("correct: wrong one gone", set[song.name], nil)
+        set = Fail({ fort, song })
+        eq("learn: dropped buff not learned again", set[song.name], nil)
+        set = Fail({ song })
+        eq("learn: unless it is the only candidate", set[song.name], true)
+        eq("forget: counts items", ns.ForgetBounced(), 1)
+        eq("forget: nothing left", ns.BounceBlockers(991003), nil)
+        C_Item.GetItemSpell = savedSpell
+    end
     ns.db.bounced = nil
     -- Buff von einem Gegenstand (selbst gegeben, kein eigener Zauber, z. B. Agammagans Kraft): ersetzt das Elixier
     IsPlayerSpell = function() return false end

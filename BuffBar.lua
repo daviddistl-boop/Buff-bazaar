@@ -251,43 +251,120 @@ end
 -- Plan: welche Knoepfe in welcher Zeile?
 ---------------------------------------------------------------------------
 ---------------------------------------------------------------------------
--- Vom Spiel gelernt: "Ein mächtigerer Zauber ist aktiv" beim Benutzen aus der Leiste. Gemerkt werden genau die
--- Buffs mit derselben Wirkung, die in diesem Moment aktiv waren (Zauber-ID und Name) – nur sie blenden den
--- Gegenstand spaeter aus. So breitet sich ein Fehlversuch nicht auf andere Buffs aus.
--- WoW Forever hat eigene Gegenstaende, fuer die die Classic-Regeln nicht immer gelten.
+-- Vom Spiel gelernt: "Ein mächtigerer Zauber ist aktiv" beim Benutzen aus der Leiste. Gemerkt werden die Namen der
+-- Buffs mit derselben Wirkung, die in diesem Moment aktiv und mindestens so stark waren (der Name gilt fuer alle
+-- Raenge) – nur sie blenden den Gegenstand spaeter aus. Wirken Gegenstand und gelernter Buff spaeter doch einmal
+-- gleichzeitig, war es dieser Buff nicht: er wird wieder gestrichen (ns.CorrectBounced).
+-- ns.db.bounced[itemID] = { [Name] = true (blockiert) oder false (stapelt nachweislich) }
 ---------------------------------------------------------------------------
 local function Bounced()
     if not ns.db then return {} end
     ns.db.bounced = type(ns.db.bounced) == "table" and ns.db.bounced or {}
     return ns.db.bounced
 end
--- { [Zauber-ID oder Name] = true } der Buffs, die diesen Gegenstand blockieren, oder nil
-function ns.BounceBlockers(itemID)
-    local b = Bounced()[itemID]
-    return type(b) == "table" and next(b) and b or nil
-end
--- blockers: Liste aktiver Buffs { spellId, name }; true, wenn etwas Neues gelernt wurde
-function ns.MarkBounced(itemID, blockers)
-    if not itemID or not blockers or #blockers == 0 then return false end
-    local all = Bounced()
-    local set = type(all[itemID]) == "table" and all[itemID] or {}
-    local new = false
-    for _, a in ipairs(blockers) do
-        local key = a.spellId or a.name
-        if key and not set[key] then set[key] = true new = true end
+
+-- 0.15.6 hat Zauber-IDs gespeichert: in Namen umwandeln (unbekannte IDs bleiben und gelten weiter)
+local function Learned(itemID)
+    local set = Bounced()[itemID]
+    if type(set) ~= "table" then return nil end
+    local ids = {}
+    for key in pairs(set) do if type(key) == "number" then ids[#ids + 1] = key end end
+    for _, id in ipairs(ids) do
+        local name = SpellName(id)
+        if name then
+            if set[name] == nil then set[name] = set[id] end
+            set[id] = nil
+        end
     end
-    all[itemID] = set
+    return set
+end
+
+-- true: blockiert, false: stapelt nachweislich, nil: nichts bekannt
+local function LearnedState(set, a)
+    local state
+    if a.name then state = set[a.name] end
+    if state == nil and a.spellId then state = set[a.spellId] end
+    return state
+end
+
+-- { [Name] = true } der Buffs, die diesen Gegenstand blockieren, oder nil
+function ns.BounceBlockers(itemID)
+    local out
+    for key, blocks in pairs(Learned(itemID) or {}) do
+        if blocks then out = out or {} out[key] = true end
+    end
+    return out
+end
+
+-- blockers: Liste aktiver Buffs { name, spellId }; gibt die neu gelernten zurueck (leere Liste: nichts Neues).
+-- Buffs, die nachweislich stapeln, zaehlen nur, wenn sonst keiner in Frage kommt (z. B. neuer Rang).
+function ns.MarkBounced(itemID, blockers)
+    local new = {}
+    if not itemID or not blockers or #blockers == 0 then return new end
+    local set = Learned(itemID) or {}
+    local suspects = {}
+    for _, a in ipairs(blockers) do
+        if LearnedState(set, a) ~= false then suspects[#suspects + 1] = a end
+    end
+    if #suspects == 0 then suspects = blockers end
+    for _, a in ipairs(suspects) do
+        local key = a.name or a.spellId
+        if key and LearnedState(set, a) ~= true then
+            set[key] = true
+            new[#new + 1] = a
+        end
+    end
+    Bounced()[itemID] = set
     return new
+end
+
+-- Selbstkorrektur: wirkt der Gegenstand gerade zusammen mit einem gelernten Buff, blockiert der ihn nicht
+function ns.CorrectBounced(auras)
+    local changed = false
+    for itemID in pairs(Bounced()) do
+        local set = Learned(itemID)
+        local spell, spellID = ItemSpell(itemID)
+        local own
+        if set and (spell or spellID) then
+            for _, a in ipairs(auras) do
+                -- mit Zauber-ID genau vergleichen: andere Raenge heissen oft gleich
+                if spellID and a.spellId then
+                    if a.spellId == spellID then own = a end
+                elseif spell and a.name == spell then
+                    own = a
+                end
+            end
+        end
+        if own then
+            for _, a in ipairs(auras) do
+                if a ~= own and a.name ~= own.name and LearnedState(set, a) == true then
+                    if a.name then set[a.name] = false end
+                    if a.spellId and set[a.spellId] ~= nil then set[a.spellId] = nil end
+                    changed = true
+                end
+            end
+        end
+    end
+    return changed
+end
+
+-- /bazaar forget: alles Gelernte loeschen; gibt die Zahl der Gegenstaende zurueck
+function ns.ForgetBounced()
+    local n = 0
+    for _ in pairs(Bounced()) do n = n + 1 end
+    if ns.db then ns.db.bounced = {} end
+    if ns.QueueBuffBar then ns.QueueBuffBar() end
+    return n
 end
 
 -- staerkster aktiver Buff aus der gelernten Liste (nicht gleich auslaufend); zweiter Wert: Restzeit, wenn er
 -- gleich auslaeuft und mindestens so stark ist wie der Gegenstand
 local function LearnedBlock(active, itemID, kind, amount, rebuffSec)
-    local set = ns.BounceBlockers(itemID)
+    local set = Learned(itemID)
     if not set then return 0, nil end
     local best, left = 0, nil
     for _, a in ipairs(active) do
-        if a.kind == kind and ((a.spellId and set[a.spellId]) or (a.name and set[a.name])) then
+        if a.kind == kind and LearnedState(set, a) == true then
             if not a.left or a.left > rebuffSec then
                 if a.amount > best then best = a.amount end
             elseif a.amount >= amount then
@@ -401,7 +478,9 @@ function ns.CurrentBarPlan()
     local items = {}
     for id in pairs(bag) do items[#items + 1] = id end
     for _, id in ipairs(ns.KNOWN_ITEMS or {}) do items[#items + 1] = id end
-    return ns.BarPlan(bag, ns.ActiveBuffs(ns.PlayerAuras(), items), WeaponState())
+    local auras = ns.PlayerAuras()
+    ns.CorrectBounced(auras)
+    return ns.BarPlan(bag, ns.ActiveBuffs(auras, items), WeaponState())
 end
 
 ---------------------------------------------------------------------------
@@ -703,12 +782,14 @@ function ns.OnBarError(message)
     if ns.BagItems then ns.BagItems(function(id) items[#items + 1] = id end) end
     local blockers = {}
     for _, a in ipairs(ns.ActiveBuffs(ns.PlayerAuras(), items)) do
-        if a.kind == eff.kind then blockers[#blockers + 1] = a end
+        -- "mächtiger" heisst: mindestens so stark wie der Gegenstand
+        if a.kind == eff.kind and a.amount >= (eff.amount or 0) then blockers[#blockers + 1] = a end
     end
-    if ns.MarkBounced(click.id, blockers) then
+    local new = ns.MarkBounced(click.id, blockers)
+    if #new > 0 then
         local d = ns.ItemData(click.id)
         local names = {}
-        for _, a in ipairs(blockers) do names[#names + 1] = a.name or ("#" .. tostring(a.spellId)) end
+        for _, a in ipairs(new) do names[#names + 1] = a.name or ("#" .. tostring(a.spellId)) end
         ns.Print(ns.Subst(L["Noted: {item} does not work together with {buffs} – the bar hides it while that is active."],
             { item = d and d.name or ("#" .. click.id), buffs = table.concat(names, ", ") }))
         Queue()
