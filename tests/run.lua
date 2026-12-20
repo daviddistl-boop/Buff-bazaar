@@ -1181,6 +1181,25 @@ do
     IsPlayerSpell = function() return false end
     p = Plan({ { name = "Agamaggan's Might", text = "Increases Stamina by 8.", left = 900, source = "player", spellId = 16612 } })
     eq("bar: item buff hides weaker elixir", Ids(p.elixir), "")
+    -- "Satt" stapelt mit Elixieren und Rollen, auch wenn es staerker ist
+    local fed = { name = "Well Fed", text = "Stamina increased by 20.", left = 800, source = "player", spellId = 19709 }
+    p = Plan({ fed })
+    eq("bar: well fed does not hide elixir", Ids(p.elixir), "991003")
+    eq("bar: well fed does not hide scroll", Ids(p.scroll), "991005,991001")
+    eq("bar: well fed still hides food", Ids(p.food), "")
+    -- auch nicht, wenn es frueher faelschlich gelernt wurde, und es wird nicht neu gelernt
+    ns.db.bounced = { [991003] = { ["Well Fed"] = true } }
+    eq("bar: wrongly learned well fed ignored", Ids(Plan({ fed }).elixir), "991003")
+    ns.db.bounced = nil
+    do
+        local keep = ns.PlayerAuras
+        ns.PlayerAuras = function() return { fed } end
+        ns.lastBarClick = { id = 991003, t = (GetTime and GetTime()) or 0 }
+        ns.OnBarError("Ein mächtigerer Zauber ist aktiv.")
+        ns.PlayerAuras = keep
+        eq("learn: well fed is never a candidate", ns.BounceBlockers(991003), nil)
+        ns.db.bounced = nil
+    end
     -- derselbe Buff von einem Mitspieler: Klassen-Buff, Elixier stapelt
     p = Plan({ { name = "Agamaggan's Might", text = "Increases Stamina by 8.", left = 900, source = "party1", spellId = 16612 } })
     eq("bar: buff from others stacks with elixir", Ids(p.elixir), "991003")

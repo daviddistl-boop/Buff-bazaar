@@ -191,6 +191,8 @@ function ns.ActiveBuffs(auras, items)
             if text then kind, amount = ns.ParseEffect(text) end
             src = AuraSource(a)
         end
+        -- "Satt" ist eine eigene Quelle: stapelt mit Elixieren, Rollen und Klassen-Buffs
+        if HasWord(low, WELL_FED) then src = "food" end
         if kind and kind ~= "other" and amount and amount > 0 then
             active[#active + 1] = { kind = kind, amount = amount, src = src, left = a.left, name = a.name, spellId = a.spellId }
         end
@@ -364,7 +366,7 @@ local function LearnedBlock(active, itemID, kind, amount, rebuffSec)
     if not set then return 0, nil end
     local best, left = 0, nil
     for _, a in ipairs(active) do
-        if a.kind == kind and LearnedState(set, a) == true then
+        if a.kind == kind and a.src ~= "food" and LearnedState(set, a) == true then
             if not a.left or a.left > rebuffSec then
                 if a.amount > best then best = a.amount end
             elseif a.amount >= amount then
@@ -783,7 +785,7 @@ function ns.OnBarError(message)
     local blockers = {}
     for _, a in ipairs(ns.ActiveBuffs(ns.PlayerAuras(), items)) do
         -- "mächtiger" heisst: mindestens so stark wie der Gegenstand
-        if a.kind == eff.kind and a.amount >= (eff.amount or 0) then blockers[#blockers + 1] = a end
+        if a.kind == eff.kind and a.src ~= "food" and a.amount >= (eff.amount or 0) then blockers[#blockers + 1] = a end
     end
     local new = ns.MarkBounced(click.id, blockers)
     if #new > 0 then

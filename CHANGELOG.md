@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.15.8
+- Fix: "Well Fed" hid weaker elixirs and scrolls with the same effect in the buff bar (e.g. spell damage food and
+  Lesser Arcane Elixir), although they stack. Food buffs now only count for food and are never remembered as the
+  reason why an item is blocked.
+
 ## 0.15.7
 - Buff bar: which buff blocks an item is now remembered by name, so all ranks count (e.g. every rank of Arcane
   Intellect). A buff still only hides an item when it is at least as strong. What 0.15.6 learned is converted.
